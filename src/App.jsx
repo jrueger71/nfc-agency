@@ -14,13 +14,22 @@ import Documentos from './pages/Documentos'
 import RRSS from './pages/RRSS'
 import Usuarios from './pages/Usuarios'
 import Scouting from './pages/Scouting'
+import Portafolio from './pages/Portafolio'
+import { normalizeRole, ROUTE_ROLES } from './lib/access'
 
 export const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
 function ProtectedRoute({ children, allowedRoles }) {
-  const { session, userRole } = useAuth()
+  const { session, userRole, roleReady } = useAuth()
   if (!session) return <Navigate to="/login" replace />
+  if (!roleReady) {
+    return (
+      <div style={{ textAlign:'center', padding:60, color:'#C9A84C', fontFamily:'Bebas Neue', letterSpacing:3, fontSize:18 }}>
+        VERIFICANDO PERMISOS...
+      </div>
+    )
+  }
   if (allowedRoles && !allowedRoles.includes(userRole)) {
     return (
       <div style={{ textAlign:'center', padding:60, color:'#f87171', fontFamily:'Bebas Neue', letterSpacing:2, fontSize:18 }}>
@@ -34,25 +43,63 @@ function ProtectedRoute({ children, allowedRoles }) {
 export default function App() {
   const [session, setSession] = useState(null)
   const [userRole, setUserRole] = useState(null)
+  const [roleReady, setRoleReady] = useState(false)
   const [loading, setLoading] = useState(true)
 
-  const loadRole = async (userId) => {
-    if (!userId) { setUserRole(null); return }
-    const { data } = await supabase.from('user_roles').select('role').eq('user_id', userId).single()
-    setUserRole(data?.role || 'digitador')
-  }
-
   useEffect(() => {
+    let active = true
+    let currentUserId
+    let latestRequest = 0
+
+    // Sin fila en user_roles (o con un rol desconocido) no se asigna ningún
+    // rol por defecto. La ausencia de rol debe cerrar el acceso, no abrirlo.
+    const applySession = (nextSession) => {
+      if (!active) return
+      setSession(nextSession)
+      const nextUserId = nextSession?.user?.id ?? null
+      if (nextUserId === currentUserId) return
+      currentUserId = nextUserId
+      const requestId = ++latestRequest
+
+      if (!nextUserId) {
+        setUserRole(null)
+        setRoleReady(true)
+        return
+      }
+
+      setRoleReady(false)
+      supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', nextUserId)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (!active || requestId !== latestRequest) return
+          if (error) {
+            console.error('No se pudo verificar el rol del usuario:', error.message)
+            setUserRole(null)
+          } else {
+            setUserRole(normalizeRole(data?.role))
+          }
+          setRoleReady(true)
+        })
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      applySession(nextSession)
+    })
+
     supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      loadRole(data.session?.user?.id)
+      if (!active) return
+      applySession(data.session)
       setLoading(false)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s)
-      loadRole(s?.user?.id)
-    })
-    return () => subscription.unsubscribe()
+
+    return () => {
+      active = false
+      latestRequest += 1
+      subscription.unsubscribe()
+    }
   }, [])
 
   if (loading) return (
@@ -62,21 +109,23 @@ export default function App() {
   )
 
   return (
-    <AuthContext.Provider value={{ session, userRole }}>
+    <AuthContext.Provider value={{ session, userRole, roleReady }}>
       <Navbar />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/jugador/:id" element={<PlayerDetail />} />
         <Route path="/login" element={session ? <Navigate to="/dashboard" /> : <Login />} />
         <Route path="/actualizar-password" element={<ActualizarPassword />} />
-        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-        <Route path="/finanzas" element={<ProtectedRoute allowedRoles={['admin','digitador','agente']}><Finanzas /></ProtectedRoute>} />
-        <Route path="/admin/jugadores" element={<ProtectedRoute allowedRoles={['admin','agente']}><PlayersAdmin /></ProtectedRoute>} />
-        <Route path="/admin/noticias" element={<ProtectedRoute allowedRoles={['admin']}><Noticias /></ProtectedRoute>} />
-        <Route path="/admin/documentos/:playerId" element={<ProtectedRoute allowedRoles={['admin','agente']}><Documentos /></ProtectedRoute>} />
-        <Route path="/admin/rrss" element={<ProtectedRoute allowedRoles={['admin','agente']}><RRSS /></ProtectedRoute>} />
-        <Route path="/admin/usuarios" element={<ProtectedRoute allowedRoles={['admin']}><Usuarios /></ProtectedRoute>} />
-        <Route path="/admin/scouting" element={<ProtectedRoute allowedRoles={['admin','agente','socio']}><Scouting /></ProtectedRoute>} />
+        <Route path="/dashboard" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.dashboard}><Dashboard /></ProtectedRoute>} />
+        <Route path="/finanzas" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.finanzas}><Finanzas /></ProtectedRoute>} />
+        <Route path="/admin/jugadores" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.jugadores}><PlayersAdmin /></ProtectedRoute>} />
+        <Route path="/admin/portafolio" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.portafolio}><Portafolio /></ProtectedRoute>} />
+        <Route path="/admin/noticias" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.noticias}><Noticias /></ProtectedRoute>} />
+        <Route path="/admin/documentos/:playerId" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.documentos}><Documentos /></ProtectedRoute>} />
+        <Route path="/admin/rrss" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.rrss}><RRSS /></ProtectedRoute>} />
+        <Route path="/admin/usuarios" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.usuarios}><Usuarios /></ProtectedRoute>} />
+        <Route path="/admin/scouting" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.scouting}><Scouting /></ProtectedRoute>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AuthContext.Provider>
   )

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { PUBLIC_STAT_OPTIONS, normalizePublicStatFields } from '../lib/publicStats'
 
 const GOLD = '#C9A84C'
 const INPUT = {
@@ -59,7 +60,9 @@ function calcularProgreso(clausula, stats) {
   return { valor, porcentaje: Math.min((valor / clausula.umbral) * 100, 100) }
 }
 
-export default function PlayerStats({ player, canEdit = false }) {
+export default function PlayerStats({ player, canEdit = false, publicFields = null }) {
+  const publicMode = publicFields !== null
+  const allowedFields = normalizePublicStatFields(publicFields)
   const [stats, setStats] = useState([])
   const [clauses, setClauses] = useState([])
   const [competitions, setCompetitions] = useState([]) // desde Supabase
@@ -102,23 +105,44 @@ export default function PlayerStats({ player, canEdit = false }) {
 
   const load = async () => {
     setLoading(true)
-    const [{ data: s }, { data: cl }, { data: comp }] = await Promise.all([
-      supabase.from('player_stats').select('*').eq('player_id', player.id).order('fecha', { ascending: false }),
-      supabase.from('player_clauses').select('*').eq('player_id', player.id).order('created_at'),
-      supabase.from('competitions').select('*').eq('activa', true).order('año', { ascending: false }).order('nombre'),
+    // El perfil público usa la vista curada (solo campos habilitados y sin
+    // notas/tarjetas/fuente). El modo interno conserva la tabla completa.
+    const statsTable = publicMode ? 'player_stats_public' : 'player_stats'
+    const [statsResult, clauseResult, compResult] = await Promise.all([
+      supabase.from(statsTable).select('*').eq('player_id', player.id).order(publicMode ? 'temporada' : 'fecha', { ascending: false }),
+      publicMode
+        ? Promise.resolve({ data: [] })
+        : supabase.from('player_clauses').select('*').eq('player_id', player.id).order('created_at'),
+      publicMode
+        ? Promise.resolve({ data: [] })
+        : supabase.from('competitions').select('*').eq('activa', true).order('año', { ascending: false }).order('nombre'),
     ])
-    setStats(s || [])
-    setClauses(cl || [])
+    let visibleStats = statsResult.data
+    if (publicMode && statsResult.error) {
+      // Compatibilidad durante el despliegue: si la migración que crea
+      // player_stats_public todavía no se aplicó, se piden solo las columnas
+      // numéricas necesarias para los totales públicos.
+      console.warn('No se pudo leer player_stats_public; usando consulta compatible:', statsResult.error.message)
+      const fallback = await supabase
+        .from('player_stats')
+        .select('id,player_id,temporada,minutos,goles,asistencias')
+        .eq('player_id', player.id)
+        .order('temporada', { ascending: false })
+      visibleStats = fallback.data
+    }
+    const comp = compResult.data
+    setStats(visibleStats || [])
+    setClauses(clauseResult.data || [])
     setCompetitions(comp || [])
     // Pre-seleccionar primera competencia disponible si no hay una seleccionada
-    if (comp && comp.length > 0 && !statForm.competencia) {
+    if (!publicMode && comp && comp.length > 0 && !statForm.competencia) {
       const primera = comp.find(c => c.genero === 'Ambos' || c.genero === player.gender)
       if (primera) setSF('competencia', compLabel(primera))
     }
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [player.id])
+  useEffect(() => { load() }, [player.id, publicMode])
 
   // Actualizar competencia por defecto cuando carguen las competencias
   useEffect(() => {
@@ -308,7 +332,8 @@ export default function PlayerStats({ player, canEdit = false }) {
 
   const statsFiltradas = stats.filter(s => {
     const matchT = !filterTemporada || s.temporada === filterTemporada
-    const matchC = filterComp === 'Todas' || s.competencia === filterComp
+    // En modo público no se expone la competencia (ni se ofrece ese filtro).
+    const matchC = publicMode || filterComp === 'Todas' || s.competencia === filterComp
     return matchT && matchC
   })
 
@@ -320,6 +345,49 @@ export default function PlayerStats({ player, canEdit = false }) {
     titulares: statsFiltradas.filter(s => s.titular).length,
     amarillas: statsFiltradas.filter(s => s.tarjeta_amarilla).length,
     rojas: statsFiltradas.filter(s => s.tarjeta_roja).length,
+  }
+
+  if (publicMode) {
+    const visibles = PUBLIC_STAT_OPTIONS.filter(field => allowedFields.includes(field.key))
+    const colores = { partidos: '#fff', minutos: GOLD, goles: '#4ade80', asistencias: '#60a5fa' }
+    const filtros = (
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        <select value={filterTemporada} onChange={e => setFilterTemporada(e.target.value)}
+          style={{ ...INPUT, width: 'auto', padding: '5px 10px', fontSize: 11 }}>
+          <option value="">Todas las temporadas</option>
+          {temporadas.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
+    )
+
+    return (
+      <div>
+        {filtros}
+        {statsFiltradas.length === 0 ? (
+          <div style={{ textAlign:'center', color:'rgba(255,255,255,0.3)', padding:24, fontSize:13 }}>
+            Sin estadísticas públicas para los filtros seleccionados
+          </div>
+        ) : (
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))', gap:10 }}>
+            {visibles.map(field => {
+              const value = totales[field.key]
+              const display = field.key === 'minutos'
+                ? `${Number(value).toLocaleString('es-CL')}'`
+                : Number(value).toLocaleString('es-CL')
+              return (
+                <div key={field.key} style={{ background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', borderRadius:8, padding:'14px 10px', textAlign:'center' }}>
+                  <div style={{ fontFamily:'Bebas Neue', fontSize:30, color:colores[field.key], lineHeight:1 }}>{display}</div>
+                  <div style={{ fontSize:10, color:'rgba(255,255,255,0.4)', letterSpacing:1, marginTop:6 }}>{field.label.toUpperCase()}</div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        <div style={{ fontSize:11, color:'rgba(255,255,255,0.3)', marginTop:12 }}>
+          Solo se muestran los campos habilitados para este perfil público.
+        </div>
+      </div>
+    )
   }
 
   const TAB = (active) => ({

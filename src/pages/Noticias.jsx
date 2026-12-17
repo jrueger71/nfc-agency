@@ -32,7 +32,8 @@ const TIPOS = [
 
 function fmtDate(d) {
   if (!d) return '—'
-  return new Date(d).toLocaleDateString('es-CL', { day:'2-digit', month:'long', year:'numeric' })
+  const fecha = new Date(d.includes('T') ? d : d + 'T12:00:00')
+  return fecha.toLocaleDateString('es-CL', { day:'2-digit', month:'long', year:'numeric' })
 }
 
 function TipoTag({ tipo }) {
@@ -69,12 +70,11 @@ export default function Noticias({ publicView = false }) {
     setLoading(true)
     const query = supabase.from('noticias').select('*,players(name,foto_url)').order('fecha', {ascending:false})
     if (publicView) query.eq('visible', true)
-    const [{ data:n }, { data:p }] = await Promise.all([
-      query,
-      supabase.from('players').select('id,name').order('name')
-    ])
-    setNoticias(n||[])
-    setPlayers(p||[])
+    const requests = [query]
+    if (!publicView) requests.push(supabase.from('players').select('id,name').order('name'))
+    const [newsResult, playersResult] = await Promise.all(requests)
+    setNoticias(newsResult?.data || [])
+    setPlayers(publicView ? [] : (playersResult?.data || []))
     setLoading(false)
   }
 

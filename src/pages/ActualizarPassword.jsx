@@ -76,14 +76,14 @@ export default function ActualizarPassword() {
             <div style={{ textAlign: 'left' }}>
               <label style={LABEL}>NUEVA CONTRASEÑA</label>
               <input
-                type="password" value={password} onChange={e => setPassword(e.target.value)} required
+                type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="new-password"
                 placeholder="••••••••" style={INPUT}
               />
             </div>
             <div style={{ textAlign: 'left' }}>
               <label style={LABEL}>REPETIR CONTRASEÑA</label>
               <input
-                type="password" value={password2} onChange={e => setPassword2(e.target.value)} required
+                type="password" value={password2} onChange={e => setPassword2(e.target.value)} required autoComplete="new-password"
                 placeholder="••••••••" style={INPUT}
               />
             </div>

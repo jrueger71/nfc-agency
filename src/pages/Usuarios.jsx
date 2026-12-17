@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../App'
 
 const GOLD = '#C9A84C'
 const INPUT = {
@@ -60,6 +61,8 @@ function RolBadge({ rol }) {
 }
 
 export default function Usuarios() {
+  const { session } = useAuth()
+  const currentUserId = session?.user?.id
   const [usuarios, setUsuarios] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -91,8 +94,9 @@ export default function Usuarios() {
     try {
       // Llamar a la Edge Function crear-usuario
       const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Tu sesión expiró. Vuelve a ingresar.')
       const res = await fetch(
-        `https://qgjdphqmwgrkwfbxbyhc.supabase.co/functions/v1/clever-task`,
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/clever-task`,
         {
           method: 'POST',
           headers: {
@@ -116,21 +120,37 @@ export default function Usuarios() {
   }
 
   const handleCambiarRol = async (userId, nuevoRol) => {
-    await supabase.from('user_roles').update({ role: nuevoRol }).eq('user_id', userId)
+    if (userId === currentUserId) {
+      setMsg('No puedes cambiar tu propio rol. Pídeselo a otro administrador.')
+      return
+    }
+    const { error } = await supabase.from('user_roles').update({ role: nuevoRol }).eq('user_id', userId)
+    if (error) { setMsg('Error al cambiar el rol: ' + error.message); return }
+    setMsg('✓ Rol actualizado')
     load()
   }
 
   const handleDesactivar = async (userId, email) => {
+    if (userId === currentUserId) {
+      setMsg('No puedes desactivar tu propio acceso.')
+      return
+    }
     if (!window.confirm(`¿Desactivar el acceso de ${email}?`)) return
-    await supabase.from('user_roles').delete().eq('user_id', userId)
+    const { error } = await supabase.from('user_roles').delete().eq('user_id', userId)
+    if (error) { setMsg('Error al desactivar: ' + error.message); return }
+    setMsg(`✓ Acceso desactivado para ${email}`)
     load()
   }
 
   const handleReenviarEmail = async (email) => {
-    await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/actualizar-password`,
     })
-    setMsg(`✓ Email de contraseña reenviado a ${email}`)
+    if (error) {
+      setMsg('Error: ' + error.message)
+      return
+    }
+    setMsg(`✓ Si el correo está registrado, se envió un enlace de contraseña a ${email}`)
     setTimeout(() => setMsg(''), 4000)
   }
 
@@ -233,7 +253,9 @@ export default function Usuarios() {
                     <select
                       value={u.role}
                       onChange={e => handleCambiarRol(u.user_id, e.target.value)}
-                      style={{ ...INPUT, padding: '4px 8px', fontSize: 11, width: 'auto' }}>
+                      disabled={u.user_id === currentUserId}
+                      title={u.user_id === currentUserId ? 'No puedes cambiar tu propio rol' : undefined}
+                      style={{ ...INPUT, padding: '4px 8px', fontSize: 11, width: 'auto', opacity: u.user_id === currentUserId ? .5 : 1 }}>
                       {ROLES.map(r => (
                         <option key={r.id} value={r.id}>{r.label}</option>
                       ))}
@@ -247,10 +269,11 @@ export default function Usuarios() {
                           color: GOLD, cursor: 'pointer', fontFamily: 'inherit' }}>
                         Reenviar email
                       </button>
-                      <button onClick={() => handleDesactivar(u.user_id, u.email)}
+                      <button onClick={() => handleDesactivar(u.user_id, u.email)} disabled={u.user_id === currentUserId}
                         style={{ fontSize: 10, padding: '3px 8px', borderRadius: 3,
                           border: '1px solid rgba(248,113,113,0.3)', background: 'transparent',
-                          color: '#f87171', cursor: 'pointer', fontFamily: 'inherit' }}>
+                          color: '#f87171', cursor: u.user_id === currentUserId ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+                          opacity: u.user_id === currentUserId ? .35 : 1 }}>
                         Desactivar
                       </button>
                     </div>

@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
+import { canAccess } from '../lib/access'
 
 const LOGO_URL = 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/logo_nfc_transparent.png'
 
 export default function Navbar() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { session, userRole } = useAuth()
+  const { session, userRole, roleReady } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
 
   const logout = async () => { await supabase.auth.signOut(); navigate('/'); setMenuOpen(false) }
@@ -16,13 +17,14 @@ export default function Navbar() {
 
   const navItems = [
     { label: 'Jugadores',    path: '/',                show: true },
-    { label: 'Dashboard',   path: '/dashboard',       show: !!session },
-    { label: 'Finanzas',    path: '/finanzas',        show: !!session && ['admin','digitador','agente'].includes(userRole) },
-    { label: 'Plantel Admin', path: '/admin/jugadores', show: !!session && ['admin','agente'].includes(userRole) },
-    { label: 'Scouting',    path: '/admin/scouting',  show: !!session && ['admin','agente','socio'].includes(userRole) },
-    { label: 'Noticias',    path: '/admin/noticias',  show: !!session && userRole === 'admin' },
-    { label: 'RRSS',        path: '/admin/rrss',      show: !!session && ['admin','agente'].includes(userRole) },
-    { label: 'Usuarios',    path: '/admin/usuarios',  show: !!session && userRole === 'admin' },
+    { label: 'Dashboard',   path: '/dashboard',       show: !!session && roleReady && canAccess(userRole, 'dashboard') },
+    { label: 'Finanzas',    path: '/finanzas',        show: !!session && roleReady && canAccess(userRole, 'finanzas') },
+    { label: 'Plantel Admin', path: '/admin/jugadores', show: !!session && roleReady && canAccess(userRole, 'jugadores') },
+    { label: 'Portafolio',   path: '/admin/portafolio', show: !!session && roleReady && canAccess(userRole, 'portafolio') },
+    { label: 'Scouting',    path: '/admin/scouting',  show: !!session && roleReady && canAccess(userRole, 'scouting') },
+    { label: 'Noticias',    path: '/admin/noticias',  show: !!session && roleReady && canAccess(userRole, 'noticias') },
+    { label: 'RRSS',        path: '/admin/rrss',      show: !!session && roleReady && canAccess(userRole, 'rrss') },
+    { label: 'Usuarios',    path: '/admin/usuarios',  show: !!session && roleReady && canAccess(userRole, 'usuarios') },
   ]
 
   const go = (path) => { navigate(path); setMenuOpen(false) }

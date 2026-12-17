@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { formatRut } from '../lib/formatRut'
+import { PUBLIC_STAT_OPTIONS } from '../lib/publicStats'
 
 const INPUT = {
   width: '100%',
@@ -22,13 +23,6 @@ const LABEL = {
   fontWeight: 600,
 }
 const GOLD = '#C9A84C'
-
-const CAMPOS_PUBLICOS = [
-  { key: 'partidos', label: 'Partidos jugados' },
-  { key: 'minutos', label: 'Minutos' },
-  { key: 'goles', label: 'Goles' },
-  { key: 'asistencias', label: 'Asistencias' },
-]
 
 const SECTION_TITLE = (text) => (
   <div style={{
@@ -292,7 +286,7 @@ export default function PlayerForm({ player, onSave, onCancel }) {
               CAMPOS VISIBLES AL PÚBLICO
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {CAMPOS_PUBLICOS.map(c => {
+              {PUBLIC_STAT_OPTIONS.map(c => {
                 const activo = (form.stats_campos_publicos || []).includes(c.key)
                 return (
                   <label key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer',

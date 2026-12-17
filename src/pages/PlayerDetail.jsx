@@ -4,6 +4,9 @@ import { supabase } from '../lib/supabase'
 import ImageCropper from '../components/ImageCropper'
 import PlayerStats from '../components/PlayerStats'
 import { useAuth } from '../App'
+import { hasAnyRole, isStaff } from '../lib/access'
+import { hasPublicStats, normalizePublicStatFields } from '../lib/publicStats'
+import { generarFichaJugadorPDF, nombreArchivoFichaJugador } from '../lib/generarPortafolio'
 
 function fmt$(n) {
   if (!n && n !== 0) return '—'
@@ -19,12 +22,18 @@ function fmtDate(d) {
 }
 function age(bd) {
   if (!bd) return '—'
-  return Math.floor((Date.now() - new Date(bd)) / (365.25*24*3600*1000))
+  const birth = new Date(bd.includes('T') ? bd : bd + 'T12:00:00')
+  if (Number.isNaN(birth.getTime())) return '—'
+  const today = new Date()
+  let years = today.getFullYear() - birth.getFullYear()
+  const monthDiff = today.getMonth() - birth.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) years -= 1
+  return years
 }
 function initials(name) {
   if (!name) return '?'
-  const w = name.trim().split(' ')
-  return (w[0][0] + (w[1] ? w[1][0] : '')).toUpperCase()
+  const w = name.trim().split(/\s+/).filter(Boolean)
+  return ((w[0]?.[0] || '?') + (w[1]?.[0] || '')).toUpperCase()
 }
 function getEmbedUrl(url) {
   if (!url) return null
@@ -52,10 +61,11 @@ const INPUT = {
 export default function PlayerDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { session, userRole } = useAuth()
+  const { session, userRole, roleReady } = useAuth()
   const [player, setPlayer] = useState(null)
   const [media, setMedia] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [videoUrl, setVideoUrl] = useState('')
   const [savingVideo, setSavingVideo] = useState(false)
   const [videoMsg, setVideoMsg] = useState('')
@@ -63,29 +73,74 @@ export default function PlayerDetail() {
   const [uploading, setUploading] = useState(false)
   const [showCropper, setShowCropper] = useState(false)
   const [lightbox, setLightbox] = useState(null)
+  const [exportingPdf, setExportingPdf] = useState(false)
+  const [exportMsg, setExportMsg] = useState('')
   const profilePhotoRef = useRef()
   const extraPhotoRef = useRef()
 
-  // Roles que pueden editar stats
-  const canEditStats = session && ['admin', 'agente', 'socio'].includes(userRole)
+  // Solo una sesión con un rol válido entra al modo interno. Una cuenta sin
+  // rol (o con rol desconocido) ve exactamente la misma ficha pública.
+  const isInternal = !!session && roleReady && isStaff(userRole)
+  const canEditProfile = !!session && roleReady && hasAnyRole(userRole, ['admin', 'agente'])
+  const canEditStats = session && roleReady && hasAnyRole(userRole, ['admin', 'agente', 'socio'])
+  const canSeePublicStats = hasPublicStats(player)
+
+  const handleExportFicha = async () => {
+    if (!canEditProfile || exportingPdf) return
+    setExportingPdf(true)
+    setExportMsg('')
+    try {
+      const doc = await generarFichaJugadorPDF(id)
+      doc.save(nombreArchivoFichaJugador(player?.name || 'Jugador'))
+      setExportMsg('✓ Ficha PDF descargada')
+    } catch (error) {
+      console.error('No se pudo generar la ficha del jugador:', error)
+      setExportMsg('No se pudo generar la ficha: ' + error.message)
+    }
+    setExportingPdf(false)
+  }
 
   const load = async () => {
+    setLoading(true)
+    setLoadError('')
     // Sin sesion: usar la vista publica curada (sin RUT, sin datos de contrato/contacto).
     // Con sesion: players_full_info trae todo lo que la app interna necesita.
     // Ver CLAUDE.md — "Seguridad" (22-ago-2026, tarde).
-    const table = session ? 'players_full_info' : 'players_public_landing'
-    const [{ data: p }, { data: m }] = await Promise.all([
-      supabase.from(table).select('*').eq('id', id).single(),
-      supabase.from('player_media').select('*').eq('player_id', id).order('display_order'),
-    ])
+    const table = isInternal ? 'players_full_info' : 'players_public_landing'
+    const { data: p, error: playerError } = await supabase
+      .from(table)
+      .select('*')
+      .eq('id', id)
+      .single()
+    if (playerError) {
+      setPlayer(null)
+      setMedia([])
+      // PGRST116 = la vista pública no devolvió filas (no existe o no es pública).
+      if (playerError.code !== 'PGRST116') {
+        setLoadError('No pudimos cargar este perfil. Intenta nuevamente.')
+      }
+      setLoading(false)
+      return
+    }
+    // No se pide multimedia de un perfil que el usuario no puede ver.
+    const { data: m, error: mediaError } = await supabase
+      .from('player_media')
+      .select('*')
+      .eq('player_id', id)
+      .order('display_order')
+    if (mediaError) console.error('No se pudo cargar la galería del jugador:', mediaError.message)
     setPlayer(p)
     setMedia(m || [])
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [id, session])
+  useEffect(() => {
+    if (session && !roleReady) return
+    load()
+  }, [id, session, userRole, roleReady])
 
   const handleCropSave = async (publicUrl) => {
+    if (!canEditProfile) return
     const { error } = await supabase.from('players').update({ foto_url: publicUrl }).eq('id', id)
     if (error) { alert('Error guardando foto: ' + error.message); return }
     const existing = media.find(m => m.media_type === 'photo' && m.display_order === 1)
@@ -99,7 +154,7 @@ export default function PlayerDetail() {
   }
 
   const uploadPhoto = async (file, isProfile = false) => {
-    if (!file) return
+    if (!file || !canEditProfile) return
     setUploading(true)
     setUploadMsg('Subiendo foto...')
     const ext = file.name.split('.').pop().toLowerCase()
@@ -127,11 +182,13 @@ export default function PlayerDetail() {
   }
 
   const deleteMedia = async (mediaId) => {
+    if (!canEditProfile) return
     await supabase.from('player_media').delete().eq('id', mediaId)
     load()
   }
 
   const addVideo = async () => {
+    if (!canEditProfile) return
     if (!videoUrl) { setVideoMsg('Pega un link de Vimeo o YouTube'); return }
     const embed = getEmbedUrl(videoUrl)
     if (!embed) { setVideoMsg('Link no válido — usa Vimeo o YouTube'); return }
@@ -150,14 +207,29 @@ export default function PlayerDetail() {
   if (loading) return (
     <div style={{ textAlign:'center', padding:80, fontFamily:'Bebas Neue', color:GOLD, letterSpacing:3, fontSize:20 }}>CARGANDO...</div>
   )
+  if (loadError) return (
+    <div style={{ textAlign:'center', padding:80 }}>
+      <div style={{ color:'#f87171', marginBottom:16 }}>{loadError}</div>
+      <button className="btn-gold" onClick={load}>REINTENTAR</button>
+    </div>
+  )
   if (!player) return (
-    <div style={{ textAlign:'center', padding:80, color:'#94a3b8' }}>Jugador no encontrado</div>
+    <div style={{ textAlign:'center', padding:80, color:'#94a3b8' }}>
+      <div style={{ marginBottom:16 }}>Jugador no encontrado</div>
+      <button className="btn-ghost" onClick={() => navigate('/')}>VOLVER AL PLANTEL</button>
+    </div>
   )
 
   const photos = media.filter(m => m.media_type === 'photo')
   const videos = media.filter(m => m.media_type === 'video')
-  const profilePhoto = photos.find(p => p.display_order === 1)?.url || player.photo_url
+  const profilePhoto = photos.find(p => p.display_order === 1)?.url || player.foto_url
   const galleryPhotos = photos.filter(p => p.display_order > 1)
+  const currentClub = player.loan_club_name
+    ? {
+        name: player.loan_club_name,
+        note: `${player.loan_tipo || 'Préstamo'} de ${player.loan_club_origen || player.club_name || 'club cedente'}`,
+      }
+    : { name: player.club_name || null, note: null }
 
   return (
     <div className="page">
@@ -175,11 +247,27 @@ export default function PlayerDetail() {
         </div>
       )}
 
-      <button onClick={() => navigate('/')} style={{
-        fontSize:13, color:GOLD, background:'none', border:'none',
-        cursor:'pointer', fontWeight:600, letterSpacing:.5,
-        marginBottom:16, fontFamily:'inherit', padding:0
-      }}>← VOLVER AL PLANTEL</button>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexWrap:'wrap', marginBottom:16 }}>
+        <button onClick={() => navigate('/')} style={{
+          fontSize:13, color:GOLD, background:'none', border:'none',
+          cursor:'pointer', fontWeight:600, letterSpacing:.5,
+          fontFamily:'inherit', padding:0
+        }}>← VOLVER AL PLANTEL</button>
+        {canEditProfile && (
+          <div style={{ display:'flex', alignItems:'center', gap:10, flexWrap:'wrap' }}>
+            {exportMsg && (
+              <span role="status" aria-live="polite" style={{ fontSize:11.5, color: exportMsg.startsWith('✓') ? '#86efac' : '#fca5a5', maxWidth:320, lineHeight:1.45 }}>
+                {exportMsg}
+              </span>
+            )}
+            <button type="button" className="btn-gold" onClick={handleExportFicha} disabled={exportingPdf}
+              title="Ficha lista para compartir: incluye foto, datos deportivos, trayectoria y estadísticas. No incluye RUT, sueldos ni contacto personal."
+              style={{ padding:'8px 16px', fontSize:14, opacity: exportingPdf ? .55 : 1, cursor: exportingPdf ? 'wait' : 'pointer' }}>
+              {exportingPdf ? 'GENERANDO...' : 'DESCARGAR FICHA PDF'}
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Header */}
       <div className="card" style={{ marginBottom:16 }}>
@@ -190,14 +278,14 @@ export default function PlayerDetail() {
               display:'flex', alignItems:'center', justifyContent:'center',
               fontFamily:'Bebas Neue', fontSize:32, color:'#fff',
               overflow:'hidden', background:'#1B2B5E',
-              cursor: session ? 'pointer' : 'default'
-            }} onClick={() => session && profilePhotoRef.current?.click()}>
+              cursor: canEditProfile ? 'pointer' : 'default'
+            }} onClick={() => canEditProfile && profilePhotoRef.current?.click()}>
               {profilePhoto
                 ? <img src={profilePhoto} style={{ width:'100%', height:'100%', objectFit:'cover' }} alt={player.name} onError={e => e.target.style.display='none'} />
                 : initials(player.name)
               }
             </div>
-            {session && (
+            {canEditProfile && (
               <div style={{
                 position:'absolute', bottom:2, right:2, width:26, height:26,
                 borderRadius:'50%', background:GOLD, display:'flex',
@@ -212,8 +300,13 @@ export default function PlayerDetail() {
           <div style={{ flex:1, minWidth:200 }}>
             <div className="bebas" style={{ fontSize:28, color:'#fff', marginBottom:4 }}>{player.name}</div>
             <div style={{ fontSize:14, color:'rgba(255,255,255,0.45)', marginBottom:12 }}>
-              {player.position || '—'} · {player.club_name || 'Sin club'} · {age(player.birth_date)} años
+              {player.position || '—'} · {currentClub.name || 'Sin club'} · {age(player.birth_date)} años
             </div>
+            {currentClub.note && (
+              <div style={{ fontSize:12, color:'rgba(52,211,153,0.8)', marginTop:-6, marginBottom:10 }}>
+                {currentClub.note}
+              </div>
+            )}
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center' }}>
               <span className={`pill ${player.club_contract_active ? 'pill-ok' : 'pill-off'}`}>
                 {player.club_contract_active ? 'CONTRATO ACTIVO' : 'SIN CONTRATO'}
@@ -259,10 +352,11 @@ export default function PlayerDetail() {
         <div className="card">
           <div style={{ fontSize:11, color:'rgba(255,255,255,0.35)', fontWeight:600, letterSpacing:1.5, marginBottom:14 }}>INFORMACIÓN DEPORTIVA</div>
           {[
-            ['Club actual', player.club_name || '—'],
+            ['Club actual', currentClub.name || '—'],
+            ...(currentClub.note ? [['Situación', currentClub.note]] : []),
             ['Posición', player.position || '—'],
             ['Edad', age(player.birth_date) !== '—' ? age(player.birth_date) + ' años' : '—'],
-            ['Nacionalidad', player.nationality || 'Chileno/a'],
+            ['Nacionalidad', player.nationality || '—'],
           ].map(([l,v]) => (
             <div key={l} style={{ display:'flex', justifyContent:'space-between', padding:'8px 0', borderBottom:'1px solid rgba(255,255,255,0.04)', fontSize:14 }}>
               <span style={{ color:'rgba(255,255,255,0.35)' }}>{l}</span>
@@ -299,13 +393,13 @@ export default function PlayerDetail() {
       </div>
 
       {/* ── ESTADÍSTICAS ─────────────────────────────────────────────────────── */}
-      {(session || player.stats_visible) && (
+      {(isInternal || canSeePublicStats) && (
         <div className="card" style={{ marginBottom:16, border:`1px solid rgba(201,168,76,0.2)` }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16 }}>
             <div style={{ fontSize:11, color:GOLD, fontWeight:600, letterSpacing:1.5 }}>
               ESTADÍSTICAS
             </div>
-            {!session && player.stats_visible && (
+            {!isInternal && canSeePublicStats && (
               <span style={{ fontSize:10, color:'rgba(255,255,255,0.3)', padding:'2px 8px', borderRadius:4, border:'1px solid rgba(255,255,255,0.1)' }}>
                 Vista pública
               </span>
@@ -314,7 +408,7 @@ export default function PlayerDetail() {
           <PlayerStats
             player={player}
             canEdit={canEditStats}
-            publicFields={!session ? (player.stats_campos_publicos || []) : null}
+            publicFields={!isInternal ? normalizePublicStatFields(player.stats_campos_publicos) : null}
           />
         </div>
       )}
@@ -328,7 +422,7 @@ export default function PlayerDetail() {
               <div key={p.id} style={{ position:'relative', borderRadius:8, overflow:'hidden', aspectRatio:'1', border:`1px solid rgba(201,168,76,0.15)`, cursor:'pointer' }}
                 onClick={() => setLightbox(p.url)}>
                 <img src={p.url} style={{ width:'100%', height:'100%', objectFit:'cover' }} alt="foto" />
-                {session && (
+                {canEditProfile && (
                   <button onClick={e => { e.stopPropagation(); deleteMedia(p.id) }} style={{
                     position:'absolute', top:6, right:6, background:'rgba(0,0,0,0.7)',
                     border:'none', borderRadius:'50%', width:24, height:24,
@@ -361,7 +455,7 @@ export default function PlayerDetail() {
                   )}
                   <div style={{ padding:'10px 14px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
                     <span style={{ fontSize:12, color:'rgba(255,255,255,0.4)' }}>{getVideoSource(v.url)} · Video {i+1}</span>
-                    {session && (
+                    {canEditProfile && (
                       <button onClick={() => deleteMedia(v.id)} style={{ fontSize:11, color:'#f87171', background:'none', border:'none', cursor:'pointer', fontFamily:'inherit' }}>
                         Eliminar
                       </button>
@@ -375,7 +469,7 @@ export default function PlayerDetail() {
       )}
 
       {/* Panel multimedia admin */}
-      {session && (
+      {canEditProfile && (
         <div className="card" style={{ border:`1px solid rgba(201,168,76,0.25)` }}>
           <div style={{ fontSize:11, color:GOLD, fontWeight:600, letterSpacing:1.5, marginBottom:20 }}>
             GESTIÓN DE MULTIMEDIA

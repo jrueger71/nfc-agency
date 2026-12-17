@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Cumpleanos from '../components/Cumpleanos'
+import { useAuth } from '../App'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 
 function fmt$(n) {
@@ -37,6 +38,7 @@ function calcularProgreso(clausula, stats) {
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const { userRole } = useAuth()
   const [players, setPlayers] = useState([])
   const [clubInfo, setClubInfo] = useState([])
   const [agencyContracts, setAgencyContracts] = useState([])
@@ -46,7 +48,6 @@ export default function Dashboard() {
   const [clauses, setClauses] = useState([])
   const [allStats, setAllStats] = useState([])
   const [loading, setLoading] = useState(true)
-  const [userRole, setUserRole] = useState(null)
   const [usuarios, setUsuarios] = useState([])
   const [shoeAnio, setShoeAnio] = useState(new Date().getFullYear())
 
@@ -70,10 +71,6 @@ export default function Dashboard() {
       setClauses(cl.data || [])
       setAllStats(ps.data || [])
       setLoading(false)
-    })
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) supabase.from('user_roles').select('role').eq('user_id', user.id).single()
-        .then(({ data }) => setUserRole(data?.role || null))
     })
   }, [])
 

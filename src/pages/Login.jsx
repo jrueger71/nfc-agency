@@ -37,7 +37,7 @@ export default function Login() {
     <div style={{ maxWidth: 360, margin: '56px auto', padding: '0 16px' }}>
       <div className="card" style={{ textAlign: 'center', padding: 32 }}>
         <div className="bebas" style={{ fontSize: 22, color: '#fff', letterSpacing: 2, marginBottom: 2 }}>
-          {modoRecuperar ? 'RECUPERAR ACCESO' : 'ACCESO ADMIN'}
+          {modoRecuperar ? 'RECUPERAR ACCESO' : 'ACCESO INTERNO'}
         </div>
         <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', letterSpacing: 2, marginBottom: 28 }}>
           NUEVA FÚTBOL CHILE SPA
@@ -49,7 +49,7 @@ export default function Login() {
               <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', letterSpacing: 1, display: 'block', marginBottom: 4 }}>EMAIL</label>
               <input
                 type="email" value={email} onChange={e => setEmail(e.target.value)} required
-                placeholder="jc.rueger@gmail.com"
+                autoComplete="email" placeholder="correo@ejemplo.com"
                 style={{ width: '100%', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(201,168,76,0.2)', borderRadius: 5, padding: '9px 12px', fontSize: 13, color: '#fff', fontFamily: 'inherit', outline: 'none' }}
               />
             </div>
@@ -70,7 +70,7 @@ export default function Login() {
               <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', letterSpacing: 1, display: 'block', marginBottom: 4 }}>EMAIL</label>
               <input
                 type="email" value={email} onChange={e => setEmail(e.target.value)} required
-                placeholder="jc.rueger@gmail.com"
+                autoComplete="email" placeholder="correo@ejemplo.com"
                 style={{ width: '100%', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(201,168,76,0.2)', borderRadius: 5, padding: '9px 12px', fontSize: 13, color: '#fff', fontFamily: 'inherit', outline: 'none' }}
               />
             </div>
@@ -78,7 +78,7 @@ export default function Login() {
               <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', letterSpacing: 1, display: 'block', marginBottom: 4 }}>CONTRASEÑA</label>
               <input
                 type="password" value={password} onChange={e => setPassword(e.target.value)} required
-                placeholder="••••••••"
+                autoComplete="current-password" placeholder="••••••••"
                 style={{ width: '100%', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(201,168,76,0.2)', borderRadius: 5, padding: '9px 12px', fontSize: 13, color: '#fff', fontFamily: 'inherit', outline: 'none' }}
               />
             </div>

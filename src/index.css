@@ -189,6 +189,53 @@ input, select, textarea {
   align-items: start;
 }
 
+/* Selector de jugadores para portafolio: grilla ancha + panel de selección */
+.portfolio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 16px;
+  align-items: start;
+}
+.portfolio-aside {
+  position: sticky;
+  top: 72px;
+}
+.portfolio-player-card {
+  transition: border-color .15s, transform .15s, background .15s;
+}
+.portfolio-player-card:hover {
+  transform: translateY(-2px);
+}
+.portfolio-player-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.portfolio-icon-btn {
+  width: 23px;
+  height: 23px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(255,255,255,0.55);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 0;
+}
+.portfolio-icon-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.portfolio-icon-btn:disabled {
+  opacity: .25;
+  cursor: not-allowed;
+}
+
 /* Columna angosta + ancha (ej. fecha + notas) — se apila en tablet */
 .grid-2-wide {
   display: grid;
@@ -242,6 +289,14 @@ input, select, textarea {
 
   .sidebar-layout {
     grid-template-columns: 1fr;
+  }
+
+  .portfolio-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .portfolio-aside {
+    position: static;
   }
 
   table {

@@ -9,6 +9,7 @@ import AgencyContractForm from '../components/AgencyContractForm'
 import TransactionForm from '../components/TransactionForm'
 import DocsEspeciales from '../components/DocsEspeciales'
 import { generarReporteCalzadoPDF } from '../lib/generarReporteCalzado'
+import { generarFichaJugadorPDF, nombreArchivoFichaJugador } from '../lib/generarPortafolio'
 
 function fmtDate(d) {
   if (!d) return '—'
@@ -566,6 +567,8 @@ export default function PlayersAdmin() {
   const [tab, setTab] = useState('players')
   const [modal, setModal] = useState(null)
   const [expandedPlayer, setExpandedPlayer] = useState(null)
+  const [exportingFichaId, setExportingFichaId] = useState(null)
+  const [exportFichaMsg, setExportFichaMsg] = useState('')
 
   const load = async () => {
     setLoading(true)
@@ -610,6 +613,21 @@ export default function PlayersAdmin() {
   )
   const closeModal = () => { setModal(null); load() }
 
+  const exportarFichaJugador = async (player) => {
+    if (exportingFichaId) return
+    setExportingFichaId(player.id)
+    setExportFichaMsg('')
+    try {
+      const doc = await generarFichaJugadorPDF(player.id)
+      doc.save(nombreArchivoFichaJugador(player.name))
+      setExportFichaMsg(`✓ Ficha de ${player.name} descargada`)
+    } catch (error) {
+      console.error('No se pudo generar la ficha del jugador:', error)
+      setExportFichaMsg('No se pudo generar la ficha: ' + error.message)
+    }
+    setExportingFichaId(null)
+  }
+
   if (loading) return <div style={{ textAlign: 'center', padding: 60, fontFamily: 'Bebas Neue', color: GOLD, letterSpacing: 3 }}>CARGANDO...</div>
 
   return (
@@ -630,6 +648,7 @@ export default function PlayersAdmin() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <button onClick={() => navigate('/dashboard')} style={{ fontSize: 11, color: GOLD, background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, letterSpacing: .5, fontFamily: 'inherit' }}>← VOLVER AL PANEL</button>
         <div style={{ display: 'flex', gap: 6 }}>
+          <button className="btn-ghost" onClick={() => navigate('/admin/portafolio')} style={{ padding: '7px 13px', fontSize: 13 }}>PORTAFOLIO</button>
           {tab === 'players' && <button className="btn-gold" onClick={() => setModal({ type: 'player', data: null })}>+ JUGADOR</button>}
           {tab === 'contracts' && <>
             <button className="btn-gold" onClick={() => setModal({ type: 'club', data: null, playerId: null })}>+ CONTRATO CLUB</button>
@@ -638,6 +657,11 @@ export default function PlayersAdmin() {
           {tab === 'transactions' && <button className="btn-gold" onClick={() => setModal({ type: 'transaction', data: null })}>+ TRANSACCIÓN</button>}
         </div>
       </div>
+      {exportFichaMsg && (
+        <div role="status" aria-live="polite" style={{ fontSize: 12, color: exportFichaMsg.startsWith('✓') ? '#86efac' : '#fca5a5', marginBottom: 12, lineHeight: 1.5 }}>
+          {exportFichaMsg}
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
         <button style={TAB_STYLE(tab === 'players')} onClick={() => setTab('players')}>Plantel ({players.length})</button>
@@ -685,6 +709,11 @@ export default function PlayersAdmin() {
                           <button style={EDIT_BTN} onClick={() => setModal({ type: 'player', data: p })}>Editar</button>
                           <button style={GHOST_BTN} onClick={() => openNuevoClub(p.id, p.name)}>+ Club</button>
                           <button style={GHOST_BTN} onClick={() => openNuevoAgency(p.id, p.name)}>+ Agencia</button>
+                          <button onClick={() => exportarFichaJugador(p)} disabled={exportingFichaId === p.id}
+                            title="Descargar ficha PDF individual"
+                            style={{ ...EDIT_BTN, opacity: exportingFichaId && exportingFichaId !== p.id ? .4 : 1, cursor: exportingFichaId ? 'wait' : 'pointer' }}>
+                            {exportingFichaId === p.id ? 'Generando...' : 'Ficha PDF'}
+                          </button>
                           <button onClick={() => navigate(`/admin/documentos/${p.id}`)}
                             style={{ fontSize: 10, padding: '3px 8px', borderRadius: 3, border: '1px solid rgba(201,168,76,0.4)', background: 'rgba(201,168,76,0.1)', color: GOLD, cursor: 'pointer', fontFamily: 'inherit' }}>
                             📄 Docs

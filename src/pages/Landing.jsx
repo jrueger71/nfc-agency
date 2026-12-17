@@ -113,39 +113,72 @@ export default function Landing() {
   const [players, setPlayers] = useState([])
   const [filter, setFilter] = useState('Todos')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [reloadKey, setReloadKey] = useState(0)
   const [heroVisible, setHeroVisible] = useState(false)
   const [statsRef, statsInView] = useInView(0.4)
   const [contactForm, setContactForm] = useState({ nombre: '', email: '', mensaje: '' })
   const [contactMsg, setContactMsg] = useState('')
   const navigate = useNavigate()
 
-  const countPlayers = useCounter(players.length || 20, 1800, statsInView)
-  const countYears = useCounter(3, 1600, statsInView)
-  const countContracts = useCounter(players.filter(p => p.club_contract_active).length || 12, 1900, statsInView)
+  const yearsOfExperience = Math.max(1, new Date().getFullYear() - 2023)
+  const countPlayers = useCounter(players.length, 1800, statsInView)
+  const countYears = useCounter(yearsOfExperience, 1600, statsInView)
+  const countContracts = useCounter(players.filter(p => p.club_contract_active).length, 1900, statsInView)
 
   const [noticias, setNoticias] = useState([])
 
   useEffect(() => {
-    setTimeout(() => setHeroVisible(true), 100)
+    const timer = setTimeout(() => setHeroVisible(true), 100)
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setLoadError('')
     // players_public_landing: vista publica curada (sin RUT, sin datos de contrato/contacto)
     // ver CLAUDE.md — "Seguridad" (22-ago-2026, tarde)
     Promise.all([
       supabase.from('players_public_landing').select('id,name,foto_url,position,club_name,club_contract_active,loan_club_name,loan_tipo,loan_club_origen').order('name'),
       supabase.from('noticias').select('*,players(name,foto_url)').eq('visible', true).order('fecha', { ascending: false }).limit(6),
-    ]).then(([{ data: pfi }, { data: nn }]) => {
-      setPlayers(pfi || [])
-      setNoticias(nn || [])
+    ]).then(([playersResult, newsResult]) => {
+      if (!active) return
+      if (playersResult.error) {
+        console.error('No se pudo cargar el plantel público:', playersResult.error.message)
+        setPlayers([])
+        setLoadError('No pudimos cargar el plantel en este momento.')
+      } else {
+        setPlayers(playersResult.data || [])
+      }
+      if (newsResult.error) {
+        console.error('No se pudieron cargar las noticias públicas:', newsResult.error.message)
+      } else {
+        setNoticias(newsResult.data || [])
+      }
+      setLoading(false)
+    }).catch(error => {
+      if (!active) return
+      console.error('Error de red al cargar la landing:', error.message)
+      setPlayers([])
+      setLoadError('No pudimos cargar el plantel en este momento.')
       setLoading(false)
     })
-  }, [])
+    return () => { active = false }
+  }, [reloadKey])
 
   const filtered = filter === 'Todos' ? players : players.filter(p => p.position === filter)
   const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
   const handleContact = (e) => {
     e.preventDefault()
-    setContactMsg('✓ Mensaje recibido. Te contactaremos a la brevedad.')
-    setContactForm({ nombre: '', email: '', mensaje: '' })
-    setTimeout(() => setContactMsg(''), 5000)
+    const subject = encodeURIComponent(`Contacto web — ${contactForm.nombre.trim()}`)
+    const body = encodeURIComponent(
+      `Nombre: ${contactForm.nombre.trim()}\nCorreo: ${contactForm.email.trim()}\n\n${contactForm.mensaje.trim()}`
+    )
+    // No hay un buzón conectado a este formulario: abrimos el cliente de
+    // correo del visitante en vez de simular un envío que nunca ocurrió.
+    setContactMsg('Abrimos tu cliente de correo con el mensaje. Si no se abre, escríbenos directo al correo de abajo.')
+    window.location.href = `mailto:aldo.maldonado@nuevafutbolspa.com?subject=${subject}&body=${body}`
   }
 
   return (
@@ -178,9 +211,9 @@ export default function Landing() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, transition: 'all 1.2s', opacity: heroVisible ? 1 : 0, transitionDelay: '0.3s' }}>
             {[
-              { n: players.length || '20+', l: 'Jugadores representados' },
-              { n: players.filter(p => p.club_contract_active).length || '12', l: 'Con contrato activo' },
-              { n: '3', l: 'Años de trayectoria' },
+              { n: loading || loadError ? '—' : players.length, l: 'Jugadores representados' },
+              { n: loading || loadError ? '—' : players.filter(p => p.club_contract_active).length, l: 'Con contrato activo' },
+              { n: yearsOfExperience, l: 'Años de trayectoria' },
             ].map(s => (
               <div key={s.l} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201,168,76,0.15)', borderRadius: 8, padding: '20px 24px', display: 'flex', alignItems: 'center', gap: 20 }}>
                 <div style={{ fontFamily: 'Bebas Neue', fontSize: 42, color: GOLD, lineHeight: 1, minWidth: 70 }}>{s.n}</div>
@@ -195,7 +228,7 @@ export default function Landing() {
       <section ref={statsRef} style={{ background: '#0a1025', borderTop: `1px solid rgba(201,168,76,0.12)`, borderBottom: `1px solid rgba(201,168,76,0.12)`, padding: '48px 24px' }}>
         <div style={{ maxWidth: 900, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 24, textAlign: 'center' }}>
           {[
-            { n: countPlayers, s: '+', l: 'JUGADORES' },
+            { n: countPlayers, s: '', l: 'JUGADORES' },
             { n: countContracts, s: '', l: 'CON CONTRATO' },
             { n: countYears, s: '', l: 'AÑOS DE TRAYECTORIA' },
           ].map((s, i) => (
@@ -225,7 +258,12 @@ export default function Landing() {
             }}>{pos}</button>
           ))}
         </div>
-        {loading ? (
+        {loadError ? (
+          <div style={{ textAlign: 'center', padding: 60 }}>
+            <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 14, marginBottom: 16 }}>{loadError}</div>
+            <button onClick={() => setReloadKey(k => k + 1)} className="btn-gold">REINTENTAR</button>
+          </div>
+        ) : loading ? (
           <div style={{ textAlign: 'center', padding: 60, fontFamily: 'Bebas Neue', color: GOLD, letterSpacing: 3 }}>CARGANDO...</div>
         ) : filtered.length === 0 ? (
           <div style={{ textAlign: 'center', padding: 60, fontFamily: 'Bebas Neue', color: 'rgba(255,255,255,0.2)', letterSpacing: 3 }}>SIN JUGADORES EN ESTA CATEGORÍA</div>
@@ -234,8 +272,12 @@ export default function Landing() {
             {filtered.map((p) => {
               const club = clubDisplay(p)
               return (
-                <div key={p.id} onClick={() => navigate(`/jugador/${p.id}`)}
-                  style={{ background: '#0f1a3a', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer', transition: 'border-color .15s' }}
+                <div key={p.id} role="link" tabIndex={0} aria-label={`Ver perfil de ${p.name}`}
+                  onClick={() => navigate(`/jugador/${p.id}`)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/jugador/${p.id}`) }
+                  }}
+                  style={{ background: '#0f1a3a', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer', transition: 'border-color .15s', outlineOffset: 2 }}
                   onMouseEnter={e => e.currentTarget.style.borderColor = GOLD}
                   onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'}>
                   {/* Photo 3/4 */}
@@ -369,8 +411,11 @@ export default function Landing() {
                 style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,76,0.2)', borderRadius: 5, padding: '10px 12px', fontSize: 14, color: '#fff', fontFamily: 'inherit', outline: 'none', resize: 'vertical', minHeight: 100 }} />
             </div>
             <button type="submit" style={{ background: GOLD, color: NAVY2, border: 'none', borderRadius: 4, padding: 13, fontFamily: 'Bebas Neue', fontSize: 16, letterSpacing: 2, cursor: 'pointer' }}>ENVIAR MENSAJE</button>
-            {contactMsg && <div style={{ fontSize: 13, color: '#4ade80', textAlign: 'center' }}>{contactMsg}</div>}
+            {contactMsg && <div style={{ fontSize: 13, color: GOLD, textAlign: 'center' }}>{contactMsg}</div>}
           </form>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginTop: 10, lineHeight: 1.6 }}>
+            El botón abre tu cliente de correo; este formulario no guarda ni envía datos por sí solo.
+          </div>
           <div style={{ marginTop: 48, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 24 }}>
             {[
               { icon: '📍', title: 'Dirección', lines: ['Avda. Larraín 5682, Piso 13', 'La Reina, Santiago, Chile'] },

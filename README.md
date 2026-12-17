@@ -69,3 +69,22 @@ npm run build
 ```
 
 Los archivos quedan en `/dist` listos para subir a cualquier hosting.
+
+## Pruebas
+
+```bash
+npm test
+```
+
+## Seguridad y revisión pendiente
+
+La revisión de la landing pública, los roles y la autenticación está en
+[`docs/REVISION_PUBLICA_Y_AUTH.md`](docs/REVISION_PUBLICA_Y_AUTH.md).
+Incluye la migración SQL propuesta en `supabase/migrations/` — **no aplicada** —
+y los pasos que faltan en Supabase Auth, Storage y Edge Functions.
+
+## Fichas y portafolio
+
+Los usuarios `admin` y `agente` pueden descargar una ficha PDF por jugador y
+armar un portafolio con selección múltiple desde **Plantel Admin → Portafolio**
+o `/admin/portafolio`. Ver [`docs/PORTAFOLIO_Y_FICHAS.md`](docs/PORTAFOLIO_Y_FICHAS.md).
