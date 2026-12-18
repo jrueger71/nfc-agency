@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import ImageCropper from '../components/ImageCropper'
 import PlayerStats from '../components/PlayerStats'
+import EvolucionFisica from '../components/EvolucionFisica'
 import { useAuth } from '../App'
 import { hasAnyRole, isStaff } from '../lib/access'
 import { hasPublicStats, normalizePublicStatFields } from '../lib/publicStats'
@@ -411,6 +412,10 @@ export default function PlayerDetail() {
             publicFields={!isInternal ? normalizePublicStatFields(player.stats_campos_publicos) : null}
           />
         </div>
+      )}
+
+      {canEditProfile && (
+        <EvolucionFisica playerId={id} playerName={player.name} canEdit={canEditProfile} />
       )}
 
       {/* Galería */}

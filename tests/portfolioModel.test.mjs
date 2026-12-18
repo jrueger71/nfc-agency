@@ -78,13 +78,15 @@ test('getRecentMatches ordena por fecha descendente y respeta el límite', () =>
 
 test('buildPlayerProfile integra club, posición, representación y estadísticas', () => {
   const dossier = buildPlayerProfile({
-    player: { name: 'Prueba', birth_date: '2000-01-01', nationality: 'Chile' },
+    player: { name: 'Prueba', birth_date: '2000-01-01', nationality: 'Chile', nationality_secondary: 'Brasil', position_detail: 'Extremo derecho' },
     contracts: [{ tipo: 'Préstamo', club_name: 'Origen FC', club_destino: 'Destino FC', position: 'Delantero', contract_active: true, fecha_inicio: '2026-01-01' }],
     agencyContracts: [{ contract_active: true, incorporation_date: '2024-02-01' }],
     stats: [{ temporada: '2026', minutos: 90, goles: 1, titular: true }],
   })
   assert.equal(dossier.profile.currentClub.name, 'Destino FC')
   assert.equal(dossier.profile.position, 'Delantero')
+  assert.equal(dossier.profile.positionDetail, 'Extremo derecho')
+  assert.equal(dossier.profile.nationalitySecondary, 'Brasil')
   assert.equal(dossier.profile.representedSince, '2024-02-01')
   assert.equal(dossier.profile.statsSummary.latest.goles, 1)
   assert.equal(dossier.profile.recentMatches.length, 1)

@@ -27,6 +27,11 @@ pantalla o imprimirse como lámina:
    últimos partidos.
 4. **Galería** (página adicional solo si hay fotos disponibles además de la
    principal).
+5. **Páginas opcionales de Transfermarkt y evolución física**, solo si hay datos
+   cargados para el jugador:
+   - historial de fichajes y cesiones;
+   - rendimiento agregado por competencia/temporada;
+   - evolución física con mapa de calor muscular/adiposo y carga de partido.
 
 Si faltan datos, el PDF se genera igual: muestra `—`, “Sin contratos
 registrados”, “Sin estadísticas registradas” o las iniciales del jugador en
@@ -84,6 +89,8 @@ El orden elegido en el panel es el orden de las láminas.
 - `src/pages/Portafolio.jsx`: selector y acciones de exportación.
 - `src/pages/PlayerDetail.jsx`: botón de ficha individual en la ficha interna.
 - `src/pages/PlayersAdmin.jsx`: botón rápido de ficha y acceso al portafolio.
+- `src/components/EvolucionFisica.jsx`: registro y visualización de mediciones
+  físicas internas (admin/agente).
 - `src/App.jsx`, `src/components/Navbar.jsx`, `src/lib/access.js`: ruta y
   permisos `admin`/`agente`.
 - `src/index.css`: layout responsive del selector.
@@ -102,6 +109,10 @@ Verificación realizada con Chrome headless sobre el generador real:
 - ficha sin foto, sin club, sin contratos y sin estadísticas: 3 páginas;
 - portafolio de 7 jugadores con láminas ampliadas: 13 páginas;
 - portafolio de 3 jugadores sin láminas ampliadas: 5 páginas;
+- ficha enriquecida con historial Transfermarkt, rendimiento y evolución física
+  (Bastián Gómez): 7 páginas;
+- ficha enriquecida con 14 movimientos y rendimiento de portero (César Dutra):
+  6 páginas;
 - renderizado revisado con `document_render` (portada, retratos, perfiles,
   tablas, cierres y caso sin foto).
 

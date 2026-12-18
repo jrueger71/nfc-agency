@@ -88,3 +88,9 @@ y los pasos que faltan en Supabase Auth, Storage y Edge Functions.
 Los usuarios `admin` y `agente` pueden descargar una ficha PDF por jugador y
 armar un portafolio con selección múltiple desde **Plantel Admin → Portafolio**
 o `/admin/portafolio`. Ver [`docs/PORTAFOLIO_Y_FICHAS.md`](docs/PORTAFOLIO_Y_FICHAS.md).
+
+La actualización de datos desde las capturas Transfermarkt y las mediciones
+físicas está documentada en
+[`docs/ACTUALIZACION_TRANSFERMARKT_Y_FISICO_2026-12-18.md`](docs/ACTUALIZACION_TRANSFERMARKT_Y_FISICO_2026-12-18.md);
+el SQL consolidado para copiar está en
+`supabase/scripts/APLICAR_EN_NFC_2026-12-18.sql`.

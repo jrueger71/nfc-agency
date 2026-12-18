@@ -154,6 +154,9 @@ export function buildPlayerProfile(dossier) {
     profile: {
       age: calculateAge(player.birth_date),
       position,
+      positionDetail: player.position_detail || position,
+      nationality: player.nationality || null,
+      nationalitySecondary: player.nationality_secondary || null,
       currentClub,
       currentContract,
       representedSince: getAgencyRepresentation(agencyContracts),

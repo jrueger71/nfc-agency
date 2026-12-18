@@ -489,13 +489,24 @@ async function traerTodo(crearConsulta) {
   return rows
 }
 
+// Los bloques nuevos de Transfermarkt / evolución física pueden no existir
+// todavía si el SQL no se aplicó. La ficha debe seguir funcionando sin ellos.
+async function traerOpcional(crearConsulta, label) {
+  try {
+    return await traerTodo(crearConsulta)
+  } catch (error) {
+    console.warn(`No se pudo leer ${label}; se continúa sin ese bloque:`, error.message)
+    return []
+  }
+}
+
 async function cargarDossiers(playerIds) {
   await verificarAccesoPortafolio()
 
   const ids = [...new Set((Array.isArray(playerIds) ? playerIds : [playerIds]).filter(Boolean))]
   if (!ids.length) throw new Error('Selecciona al menos un jugador.')
 
-  const [players, contracts, agencyContracts, stats, media] = await Promise.all([
+  const [players, contracts, agencyContracts, stats, media, playerExtras, transfers, competitionStats, physical] = await Promise.all([
     traerTodo(() => supabase.from('players')
       .select('id,name,birth_date,nationality,gender,height,weight,skill_foot,foto_url')
       .in('id', ids).order('id')),
@@ -511,6 +522,18 @@ async function cargarDossiers(playerIds) {
     traerTodo(() => supabase.from('player_media')
       .select('id,player_id,url,media_type,display_order')
       .in('player_id', ids).eq('media_type', 'photo').order('id')),
+    traerOpcional(() => supabase.from('players')
+      .select('id,position_detail,nationality_secondary')
+      .in('id', ids).order('id'), 'perfil ampliado'),
+    traerOpcional(() => supabase.from('player_transfer_history')
+      .select('id,player_id,temporada,fecha,club_origen,club_destino,movimiento,valor_mercado,coste,es_futuro,fuente,url_fuente,notas')
+      .in('player_id', ids).order('id'), 'historial de fichajes'),
+    traerOpcional(() => supabase.from('player_competition_stats')
+      .select('id,player_id,temporada,competencia,partidos,goles,asistencias,minutos,minutos_por_gol,goles_encajados,porterias_cero,tarjetas_amarillas,tarjetas_rojas,fuente,fecha_actualizacion,url_fuente')
+      .in('player_id', ids).order('id'), 'rendimiento por competencia'),
+    traerOpcional(() => supabase.from('player_physical_measurements')
+      .select('id,player_id,fecha,tipo,peso_kg,altura_cm,grasa_pct,masa_muscular_kg,masa_muscular_pct,datos,notas,fuente,creado_por_email,created_at')
+      .in('player_id', ids).order('id'), 'evolución física'),
   ])
 
   const groupBy = (rows, key) => {
@@ -528,12 +551,16 @@ async function cargarDossiers(playerIds) {
   const agencyBy = groupBy(agencyContracts, 'player_id')
   const statsBy = groupBy(stats, 'player_id')
   const mediaBy = groupBy(media, 'player_id')
+  const extrasById = new Map(playerExtras.map(extra => [extra.id, extra]))
+  const transfersBy = groupBy(transfers, 'player_id')
+  const competitionBy = groupBy(competitionStats, 'player_id')
+  const physicalBy = groupBy(physical, 'player_id')
 
   const missing = ids.filter(id => !playersById.has(id))
   if (missing.length) throw new Error(`No se encontraron ${missing.length} jugador(es) seleccionado(s).`)
 
   return ids.map(id => {
-    const player = playersById.get(id)
+    const player = { ...playersById.get(id), ...(extrasById.get(id) || {}) }
     const photos = (mediaBy.get(id) || [])
       .slice()
       .sort((a, b) => Number(a.display_order || 0) - Number(b.display_order || 0))
@@ -543,6 +570,9 @@ async function cargarDossiers(playerIds) {
       contracts: contractsBy.get(id) || [],
       agencyContracts: agencyBy.get(id) || [],
       stats: statsBy.get(id) || [],
+      transferHistory: (transfersBy.get(id) || []).slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))),
+      competitionStats: competitionBy.get(id) || [],
+      physicalMeasurements: (physicalBy.get(id) || []).slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))),
       photoCandidates,
     }
   })
@@ -562,7 +592,7 @@ function dibujarPortadaFicha(doc, dossier, assets, year) {
   })
 
   let lineY = title.lastBaseline + 11
-  const position = (profile.position || 'Jugador de fútbol').toUpperCase()
+  const position = (profile.positionDetail || profile.position || 'Jugador de fútbol').toUpperCase()
   const club = profile.currentClub.name
   medirConEstilo(
     doc, club ? `${position} · ${club}` : position, M, lineY, 158,
@@ -604,8 +634,8 @@ function dibujarPerfilFicha(doc, dossier, assets) {
 
   const facts = [
     ['EDAD', profile.age != null ? `${profile.age} años` : '—'],
-    ['NACIONALIDAD', player.nationality || '—'],
-    ['POSICIÓN', profile.position || '—'],
+    ['NACIONALIDAD', [profile.nationality, profile.nationalitySecondary].filter(Boolean).join(' / ') || '—'],
+    ['POSICIÓN', profile.positionDetail || profile.position || '—'],
     ['PIE HÁBIL', player.skill_foot || '—'],
     ['ALTURA', player.height ? `${player.height} cm` : '—'],
     ['PESO', player.weight ? `${player.weight} kg` : '—'],
@@ -781,6 +811,292 @@ function dibujarGaleriaFicha(doc, dossier, assets) {
   })
 }
 
+// ---------------------------------------------------------------------------
+// Páginas opcionales alimentadas por Transfermarkt y evaluaciones físicas
+// ---------------------------------------------------------------------------
+
+function dibujarPaginaTransferencias(doc, dossier, assets, rows, firstPage) {
+  const { player } = dossier
+  dibujarMarca(doc, assets)
+  dibujarTag(doc, firstPage ? 'HISTORIAL DE FICHAJES · TRANSFERMARKT' : 'HISTORIAL DE FICHAJES · CONTINUACIÓN', M, 31.5)
+  dibujarTitulo(doc, player.name.toUpperCase(), M, 44, 265, {
+    maxSize: 20, minSize: 12, maxLines: 1, color: C.white,
+  })
+
+  const columns = [
+    { label: 'TEMP.', width: 18, color: C.gold, value: row => row.temporada || '—' },
+    { label: 'FECHA', width: 20, color: C.gold, value: row => fechaCorta(row.fecha) },
+    { label: 'DESDE', width: 57, value: row => row.club_origen || '—' },
+    { label: 'HASTA', width: 57, weight: 'bold', value: row => row.club_destino || '—' },
+    {
+      label: 'MOVIMIENTO', width: 40, weight: 'bold',
+      color: row => row.es_futuro ? C.goldLight : C.gold,
+      value: row => row.es_futuro ? `${row.movimiento || 'Movimiento'} *` : (row.movimiento || '—'),
+    },
+    { label: 'VALOR', width: 36, align: 'right', color: C.muted, value: row => row.valor_mercado || '—' },
+    { label: 'COSTE', width: 37, align: 'right', color: C.muted, value: row => row.coste || '—' },
+  ]
+  const bottom = dibujarTabla(doc, {
+    x: M, y: 60, width: 265, columns, rows, rowHeight: 5.05, headerHeight: 5.6,
+    fontSize: 5.65, emptyMessage: 'Sin movimientos registrados',
+  })
+
+  const hasFuture = rows.some(row => row.es_futuro)
+  const note = `Fuente: Transfermarkt · captura 18-12-2026${hasFuture ? ' · * movimiento futuro publicado por la fuente' : ''}.`
+  doc.setFont(FONT, 'normal')
+  doc.setFontSize(5.8)
+  setText(doc, C.dim)
+  doc.text(note, M, Math.min(149, bottom + 8))
+}
+
+function sumarColumna(rows, key) {
+  const values = rows.map(row => row[key]).filter(value => value != null && value !== '').map(Number).filter(Number.isFinite)
+  return values.length ? values.reduce((total, value) => total + value, 0) : null
+}
+
+function filaTotalCompetencia(rows) {
+  const partidos = sumarColumna(rows, 'partidos') ?? 0
+  const minutos = sumarColumna(rows, 'minutos')
+  const goles = sumarColumna(rows, 'goles')
+  return {
+    competencia: 'TOTAL',
+    partidos,
+    goles,
+    asistencias: sumarColumna(rows, 'asistencias'),
+    minutos,
+    minutos_por_gol: goles && minutos != null ? Math.round(minutos / goles) : null,
+    goles_encajados: sumarColumna(rows, 'goles_encajados'),
+    porterias_cero: sumarColumna(rows, 'porterias_cero'),
+    tarjetas_amarillas: sumarColumna(rows, 'tarjetas_amarillas'),
+    tarjetas_rojas: sumarColumna(rows, 'tarjetas_rojas'),
+  }
+}
+
+function dibujarPaginaRendimiento(doc, dossier, assets) {
+  const { player } = dossier
+  const rows = dossier.competitionStats || []
+  const groups = new Map()
+  rows.forEach(row => {
+    const season = String(row.temporada || 'Sin temporada')
+    if (!groups.has(season)) groups.set(season, [])
+    groups.get(season).push(row)
+  })
+  const seasons = [...groups.keys()].sort((a, b) => {
+    if (a === 'Carrera') return 1
+    if (b === 'Carrera') return -1
+    return Number(b) - Number(a) || b.localeCompare(a, 'es')
+  })
+
+  const columns = [
+    { label: 'COMPETENCIA', width: 78, weight: 'bold', key: 'competencia' },
+    { label: 'PJ', width: 20, align: 'center', key: 'partidos' },
+    { label: 'G', width: 16, align: 'center', color: C.goldLight, key: 'goles' },
+    { label: 'A', width: 16, align: 'center', color: C.goldLight, key: 'asistencias' },
+    { label: 'MIN', width: 28, align: 'center', key: 'minutos' },
+    {
+      label: 'MIN/G', width: 28, align: 'center', color: C.muted,
+      value: row => row.minutos_por_gol == null ? '—' : `${numero(row.minutos_por_gol)}'`,
+    },
+    { label: 'GC', width: 24, align: 'center', color: C.muted, key: 'goles_encajados' },
+    { label: 'VALLAS 0', width: 26, align: 'center', color: C.muted, key: 'porterias_cero' },
+    { label: 'AMAR.', width: 15, align: 'center', color: C.muted, key: 'tarjetas_amarillas' },
+    { label: 'ROJAS', width: 14, align: 'center', color: C.goldLight, key: 'tarjetas_rojas' },
+  ]
+
+  let pageStarted = false
+  const startPage = (continuation = false) => {
+    if (pageStarted) doc.addPage()
+    pageStarted = true
+    dibujarFondo(doc)
+    dibujarMarca(doc, assets)
+    dibujarTag(doc, continuation ? 'RENDIMIENTO · TRANSFERMARKT · CONTINUACIÓN' : 'RENDIMIENTO · TRANSFERMARKT', M, 31.5)
+    dibujarTitulo(doc, player.name.toUpperCase(), M, 44, 265, {
+      maxSize: 20, minSize: 12, maxLines: 1, color: C.white,
+    })
+    doc.setFont(FONT, 'normal')
+    doc.setFontSize(6)
+    setText(doc, C.muted)
+    doc.text('Resumen agregado por competencia · no es el registro partido a partido', 281, 31.5, { align: 'right' })
+    return 52
+  }
+
+  let y = startPage(false)
+  seasons.forEach((season, seasonIndex) => {
+    const seasonRows = groups.get(season).slice().sort((a, b) => Number(b.partidos || 0) - Number(a.partidos || 0))
+    const tableRows = seasonRows.length > 1
+      ? [...seasonRows, { ...filaTotalCompetencia(seasonRows), esTotal: true }]
+      : seasonRows
+    const needed = 8 + 5.7 + tableRows.length * 5.25 + 5
+    if (y + needed > 143 && y > 55) y = startPage(true)
+
+    doc.setFont(FONT, 'bold')
+    doc.setFontSize(7.2)
+    setText(doc, C.gold)
+    doc.text(
+      season === 'Carrera' ? 'TODA LA CARRERA · TRANSFERMARKT' : `TEMPORADA ${season} · TRANSFERMARKT`,
+      M, y + 2, { charSpace: 0.45 }
+    )
+    y = dibujarTabla(doc, {
+      x: M, y: y + 5.5, width: 265, columns, rows: tableRows, rowHeight: 5.25,
+      headerHeight: 5.7, fontSize: 5.65, emptyMessage: 'Sin registros de rendimiento',
+    })
+    y += 8.5
+    if (seasonIndex < seasons.length - 1 && y > 128) y = startPage(true)
+  })
+
+  if (y > 132) y = startPage(true)
+  const foot = 'Fuente: Transfermarkt · capturas 18-12-2026. PJ: partidos · G: goles · A: asistencias · MIN/G: minutos por gol · GC: goles encajados · VALLAS 0: porterías a cero.'
+  doc.setFont(FONT, 'normal')
+  doc.setFontSize(5.5)
+  setText(doc, C.dim)
+  const footLines = doc.splitTextToSize(foot, 265)
+  footLines.forEach((line, index) => doc.text(line, M, Math.min(149, y + 1) + index * 3.2))
+}
+
+function dibujarMapaZonas(doc, x, y, width, title, zonas, accent) {
+  dibujarTag(doc, title, x, y, 6.1)
+  const labels = [['superior', 'SUPERIOR'], ['media', 'MEDIA'], ['inferior', 'INFERIOR']]
+  const gap = 3
+  const boxW = (width - gap * 2) / 3
+  const top = y + 3.4
+  const boxH = 18.5
+  labels.forEach(([key, label], index) => {
+    const raw = Number(zonas?.[key])
+    const value = Number.isFinite(raw) ? raw : 0
+    const intensity = Math.max(0.16, Math.min(1, value / 50))
+    const fill = mix(C.panelSoft, accent, intensity)
+    setFill(doc, fill)
+    doc.roundedRect(x + index * (boxW + gap), top, boxW, boxH, 1.5, 1.5, 'F')
+    const textColor = intensity > 0.63 ? C.dark : C.white
+    doc.setFont(FONT, 'bold')
+    doc.setFontSize(5.1)
+    setText(doc, textColor)
+    doc.text(label, x + index * (boxW + gap) + boxW / 2, top + 5.2, { align: 'center', charSpace: 0.2 })
+    doc.setFontSize(14.5)
+    doc.text(
+      Number.isFinite(raw) ? `${raw.toLocaleString('es-CL', { maximumFractionDigits: 1 })}%` : '—',
+      x + index * (boxW + gap) + boxW / 2, top + 13.4, { align: 'center' }
+    )
+  })
+}
+
+function dibujarPaginaEvolucionFisica(doc, dossier, assets) {
+  const { player } = dossier
+  const all = (dossier.physicalMeasurements || []).slice()
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+  const anthropometry = all.filter(item => item.tipo === 'antropometria')
+  const loads = all.filter(item => item.tipo === 'carga_partido')
+  const latestAnthro = anthropometry[anthropometry.length - 1] || null
+  const latestLoad = loads[loads.length - 1] || null
+
+  dibujarMarca(doc, assets)
+  dibujarTag(doc, 'EVOLUCIÓN FÍSICA', M, 31.5)
+  dibujarTitulo(doc, player.name.toUpperCase(), M, 44, 220, {
+    maxSize: 20, minSize: 12, maxLines: 1, color: C.white,
+  })
+  doc.setFont(FONT, 'normal')
+  doc.setFontSize(6)
+  setText(doc, C.muted)
+  doc.text('Datos internos · solo admin / agente', 281, 44, { align: 'right' })
+
+  dibujarTag(doc, 'EVOLUCIÓN ANTROPOMÉTRICA', M, 56.5)
+  const columns = [
+    { label: 'FECHA', width: 29, color: C.gold, value: row => fechaCorta(row.fecha) },
+    { label: 'PESO', width: 19, align: 'center', value: row => row.peso_kg == null ? '—' : numero(row.peso_kg) },
+    { label: 'TALLA', width: 19, align: 'center', value: row => row.altura_cm == null ? '—' : numero(row.altura_cm) },
+    { label: 'GRASA %', width: 21, align: 'center', color: C.goldLight, value: row => row.grasa_pct == null ? '—' : numero(row.grasa_pct) },
+    { label: 'MÚSC. KG', width: 22, align: 'center', value: row => row.masa_muscular_kg == null ? '—' : numero(row.masa_muscular_kg) },
+    { label: 'MÚSC. %', width: 22, align: 'center', color: C.goldLight, value: row => row.masa_muscular_pct == null ? '—' : numero(row.masa_muscular_pct) },
+  ]
+  const anthroRows = anthropometry.slice(-4)
+  const tableBottom = dibujarTabla(doc, {
+    x: M, y: 60.5, width: 132, columns, rows: anthroRows, rowHeight: 5.4,
+    headerHeight: 5.5, fontSize: 5.65, emptyMessage: 'Sin mediciones antropométricas',
+  })
+  if (anthropometry.length > 4) {
+    doc.setFont(FONT, 'normal')
+    doc.setFontSize(5.5)
+    setText(doc, C.dim)
+    doc.text(`+${anthropometry.length - 4} medición(es) anteriores en la base NFC`, M, tableBottom + 4.3)
+  }
+
+  let detailY = tableBottom + (anthropometry.length > 4 ? 11 : 8.2)
+  if (latestAnthro?.datos) {
+    const data = latestAnthro.datos || {}
+    dibujarTag(doc, 'PLIEGUES Y COMPOSICIÓN', M, detailY, 5.8)
+    detailY += 5.2
+    const sum3 = data.suma_3_pliegues_mm
+    const sum6 = data.suma_6_pliegues_mm
+    const sum8 = data.suma_8_pliegues_mm
+    const somato = data.somatotipo || {}
+    const lines = [
+      `Suma 3 / 6 / 8 pliegues: ${sum3 ?? '—'} / ${sum6 ?? '—'} / ${sum8 ?? '—'} mm`,
+      `Somatotipo: endo ${somato.endo ?? '—'} · meso ${somato.meso ?? '—'} · ecto ${somato.ecto ?? '—'}`,
+      `Masa adiposa ${data.masa_adiposa_kg ?? '—'} kg · ósea ${data.masa_osea_kg ?? '—'} kg · residual ${data.masa_residual_kg ?? '—'} kg`,
+      `Índice músculo-óseo: ${data.indice_musculo_oseo ?? '—'}`,
+    ]
+    doc.setFont(FONT, 'normal')
+    doc.setFontSize(6.2)
+    setText(doc, C.muted)
+    lines.forEach((line, index) => doc.text(line, M, detailY + index * 4.0))
+  }
+
+  dibujarTag(doc, 'MAPA DE CALOR POR ZONA', 154, 56.5)
+  const muscleZones = latestAnthro?.datos?.masa_muscular_zona_pct
+  const fatZones = latestAnthro?.datos?.masa_adiposa_zona_pct
+  if (muscleZones || fatZones) {
+    if (muscleZones) dibujarMapaZonas(doc, 154, 62.8, 127, 'MÚSCULO POR ZONA', muscleZones, C.gold)
+    if (fatZones) dibujarMapaZonas(doc, 154, 91.4, 127, 'ADIPOSO POR ZONA', fatZones, [214, 140, 90])
+  } else {
+    dibujarPanel(doc, 154, 60.5, 127, 40, { fill: C.panelSoft })
+    doc.setFont(FONT, 'normal')
+    doc.setFontSize(7.6)
+    setText(doc, C.muted)
+    doc.text('Sin distribución porcentual por zona en la última antropometría.', 217.5, 81.5, { align: 'center' })
+  }
+
+  if (latestLoad) {
+    const data = latestLoad.datos || {}
+    dibujarTag(doc, 'CARGA FÍSICA DE PARTIDO', M, 120.2, 6.2)
+    doc.setFont(FONT, 'normal')
+    doc.setFontSize(6.1)
+    setText(doc, C.muted)
+    doc.text(
+      `${fechaCorta(latestLoad.fecha)} · vs ${data.rival || '—'} · ${data.campeonato || '—'}`,
+      281, 120.2, { align: 'right' }
+    )
+    const metrics = [
+      ['DISTANCIA TOTAL', data.distancia_total_m != null ? `${numero(data.distancia_total_m)} m` : '—'],
+      ['14,4–19,8 KM/H', data.distancia_14_19_kmh_m != null ? `${numero(data.distancia_14_19_kmh_m)} m` : '—'],
+      ['19,9–25,1 KM/H', data.distancia_19_25_kmh_m != null ? `${numero(data.distancia_19_25_kmh_m)} m` : '—'],
+      ['DIST. SPRINT', data.distancia_sprint_m != null ? `${numero(data.distancia_sprint_m)} m` : '—'],
+      ['SPRINTS', data.sprints != null ? numero(data.sprints) : '—'],
+      ['ACELERACIONES', data.aceleraciones != null ? numero(data.aceleraciones) : '—'],
+      ['DESACELERACIONES', data.desaceleraciones != null ? numero(data.desaceleraciones) : '—'],
+      ['VEL. MÁXIMA', data.velocidad_max_kmh != null ? `${numero(data.velocidad_max_kmh)} km/h` : '—'],
+    ]
+    const gap = 2
+    const boxW = (265 - gap * 7) / 8
+    metrics.forEach(([label, value], index) => {
+      const x = M + index * (boxW + gap)
+      dibujarPanel(doc, x, 123.8, boxW, 21, { fill: C.panelSoft, radius: 1.5 })
+      doc.setFont(FONT, 'bold')
+      doc.setFontSize(10.8)
+      setText(doc, C.goldLight)
+      doc.text(String(value), x + boxW / 2, 134.6, { align: 'center' })
+      doc.setFontSize(4.65)
+      setText(doc, C.muted)
+      doc.text(label, x + boxW / 2, 141.5, { align: 'center', charSpace: 0.12 })
+    })
+  } else {
+    dibujarPanel(doc, M, 120.2, 265, 25, { fill: C.panel })
+    doc.setFont(FONT, 'normal')
+    doc.setFontSize(7.4)
+    setText(doc, C.muted)
+    doc.text('Sin registro de carga física de partido. La evolución se irá graficando con nuevas mediciones fechadas.', M + 8, 134.2)
+  }
+}
+
 export async function construirFichaJugadorPDF(rawDossier, options = {}) {
   const dossier = buildPlayerProfile(rawDossier)
   const year = options.anio || new Date().getFullYear()
@@ -810,6 +1126,27 @@ export async function construirFichaJugadorPDF(rawDossier, options = {}) {
   doc.addPage()
   dibujarFondo(doc)
   dibujarTrayectoriaFicha(doc, dossier, assets)
+
+  const transfers = dossier.transferHistory || []
+  for (let offset = 0; offset < transfers.length; offset += 16) {
+    doc.addPage()
+    dibujarFondo(doc)
+    dibujarPaginaTransferencias(doc, dossier, assets, transfers.slice(offset, offset + 16), offset === 0)
+  }
+
+  if ((dossier.competitionStats || []).length) {
+    doc.addPage()
+    dibujarPaginaRendimiento(doc, dossier, assets)
+  }
+
+  const hasPhysicalData = (dossier.physicalMeasurements || []).some(item =>
+    item.tipo === 'antropometria' || item.tipo === 'carga_partido'
+  )
+  if (hasPhysicalData) {
+    doc.addPage()
+    dibujarFondo(doc)
+    dibujarPaginaEvolucionFisica(doc, dossier, assets)
+  }
 
   if (gallery.length) {
     doc.addPage()
@@ -1014,7 +1351,7 @@ function dibujarLaminaPlantel(doc, assets, dossiers, portraits, from, to, total,
       doc.setFont(FONT, 'bold')
       doc.setFontSize(7.4)
       setText(doc, C.gold)
-      doc.text(truncar(doc, (dossier.profile.position || 'Jugador').toUpperCase(), 78), cx, positionY, { align: 'center', charSpace: 0.35 })
+      doc.text(truncar(doc, (dossier.profile.positionDetail || dossier.profile.position || 'Jugador').toUpperCase(), 78), cx, positionY, { align: 'center', charSpace: 0.35 })
       doc.setFont(FONT, 'normal')
       doc.setFontSize(8.3)
       setText(doc, C.muted)
@@ -1039,7 +1376,7 @@ function dibujarLaminaPlantel(doc, assets, dossiers, portraits, from, to, total,
     doc.setFont(FONT, 'bold')
     doc.setFontSize(5.8)
     setText(doc, C.gold)
-    doc.text(truncar(doc, (dossier.profile.position || 'Jugador').toUpperCase(), 78), cx, positionY, { align: 'center', charSpace: 0.3 })
+    doc.text(truncar(doc, (dossier.profile.positionDetail || dossier.profile.position || 'Jugador').toUpperCase(), 78), cx, positionY, { align: 'center', charSpace: 0.3 })
     doc.setFont(FONT, 'normal')
     doc.setFontSize(6.9)
     setText(doc, C.muted)
@@ -1056,7 +1393,7 @@ function dibujarLaminaJugador(doc, assets, dossier, portrait, year) {
 
   const rightX = 122
   const rightW = 159
-  dibujarTag(doc, `${(profile.position || 'Jugador').toUpperCase()} · ${profile.currentClub.isLoan ? 'PRÉSTAMO' : 'PLANTEL NFC'}`, rightX, 39.5, 6.7)
+  dibujarTag(doc, `${(profile.positionDetail || profile.position || 'Jugador').toUpperCase()} · ${profile.currentClub.isLoan ? 'PRÉSTAMO' : 'PLANTEL NFC'}`, rightX, 39.5, 6.7)
   const title = dibujarTitulo(doc, player.name.toUpperCase(), rightX, 52.5, rightW, {
     maxSize: 29, minSize: 18, maxLines: 2, color: C.white, lineHeight: 0.94,
   })
@@ -1072,7 +1409,7 @@ function dibujarLaminaJugador(doc, assets, dossier, portrait, year) {
   const metaW = (rightW - metaGap * 3) / 4
   const meta = [
     ['EDAD', profile.age != null ? `${profile.age} años` : '—'],
-    ['NACIONALIDAD', player.nationality || '—'],
+    ['NACIONALIDAD', [profile.nationality, profile.nationalitySecondary].filter(Boolean).join(' / ') || '—'],
     ['ALTURA', player.height ? `${player.height} cm` : '—'],
     ['PIE HÁBIL', player.skill_foot || '—'],
   ]
