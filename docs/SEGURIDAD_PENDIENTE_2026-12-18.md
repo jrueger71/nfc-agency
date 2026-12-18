@@ -92,24 +92,23 @@ quedarse así; lo importante es que no se puedan crear cuentas libremente.)
 
 ## 3. Alto — auditar Storage
 
-El bucket `player-media` es público (las URLs de fotos y logo responden sin
-autenticación) y el código guarda allí contratos, anexos y documentos generados.
-En un bucket público, la policy de `storage.objects` no impide que alguien
-abra un objeto si tiene su URL. Además, las policies actuales de
-`storage.objects` no fueron revisadas en esta sesión.
+El relevamiento real de `pg_policies` del 18-12-2026 confirmó:
 
-Antes de cambiar el bucket, ejecutar en SQL Editor y enviar el resultado:
+- `allow_update_storage`: UPDATE para el rol `public` (incluye anónimos),
+  restringido solo por `bucket_id = 'player-media'`. **Cualquier visitante
+  podía actualizar objetos del bucket.**
+- `auth_update_media`, `auth_upload_media`, `auth_delete_media`: cualquier
+  usuario `authenticated` podía actualizar, subir o borrar archivos.
+- `public_read_media` y `public_read_storage`: dos policies SELECT duplicadas.
 
-```sql
-select id, name, public, file_size_limit, allowed_mime_types
-from storage.buckets
-where id = 'player-media';
+La migración `supabase/migrations/202612180003_storage_player_media_policies.sql`
+elimina esas seis policies y crea una sola de lectura pública más tres de
+escritura (`INSERT`/`UPDATE`/`DELETE`) que exigen `admin` o `agente` mediante
+`private.current_app_role()`.
 
-select policyname, cmd, roles, qual, with_check
-from pg_policies
-where schemaname = 'storage' and tablename = 'objects'
-order by policyname;
-```
+Además, el bucket `player-media` es público y el código guarda allí contratos,
+anexos y documentos generados. En un bucket público, las policies de
+`storage.objects` no impiden que alguien abra un objeto si tiene su URL.
 
 Dirección recomendada: separar **imágenes públicas** (bucket
 `player-media`) de **documentos privados** (bucket privado
@@ -128,8 +127,10 @@ hizo en esta ronda.
 
 Orden sugerido:
 
-1. Desplegar la nueva `clever-task` o desactivar la anterior.
+1. Desplegar la nueva `clever-task` (ya verificado: el endpoint de NFC responde
+   401 a una petición anónima) y probar el alta de un usuario.
 2. Desactivar signup público en Auth.
-3. Enviar el resultado de las dos consultas de Storage para preparar la
-   separación de documentos públicos/privados.
-4. Rotar la clave de API-Football al mover la sincronización a servidor.
+3. Aplicar `202612180003_storage_player_media_policies.sql` para cerrar la
+   escritura anónima/autenticada del bucket.
+4. Separar documentos a un bucket privado y migrar las URLs existentes.
+5. Rotar la clave de API-Football al mover la sincronización a servidor.
