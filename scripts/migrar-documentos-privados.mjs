@@ -5,6 +5,7 @@
 //   node scripts/migrar-documentos-privados.mjs                 # simulación
 //   node scripts/migrar-documentos-privados.mjs --apply         # copia y actualiza BD
 //   node scripts/migrar-documentos-privados.mjs --apply --delete-old  # además borra originales
+//   node scripts/migrar-documentos-privados.mjs --apply --clear-missing  # limpia referencias a archivos inexistentes
 //
 // Requiere: SUPABASE_SERVICE_ROLE_KEY en el entorno y la migración
 // 202612210001_private_docs_bucket.sql ya aplicada.
@@ -14,6 +15,7 @@ import { createClient } from '@supabase/supabase-js'
 
 const APPLY = process.argv.includes('--apply')
 const DELETE_OLD = process.argv.includes('--delete-old')
+const CLEAR_MISSING = process.argv.includes('--clear-missing')
 const PRIVATE_BUCKET = 'nfc-docs'
 const LEGACY_BUCKET = 'player-media'
 const LEGACY_MARKER = '/storage/v1/object/public/player-media/'
@@ -25,6 +27,10 @@ const REFERENCES = [
 
 if (DELETE_OLD && !APPLY) {
   console.error('--delete-old solo se puede usar junto con --apply.')
+  process.exit(1)
+}
+if (CLEAR_MISSING && !APPLY) {
+  console.error('--clear-missing solo se puede usar junto con --apply.')
   process.exit(1)
 }
 
@@ -150,10 +156,17 @@ async function main() {
   }
 
   const copyFailures = []
+  const missingPaths = new Set()
+  let copied = 0
   for (const path of uniquePaths) {
     const { data: blob, error: downloadError } = await supabase.storage.from(LEGACY_BUCKET).download(path)
     if (downloadError || !blob) {
-      copyFailures.push(`${path}: ${downloadError?.message || 'no se pudo descargar'}`)
+      const message = downloadError?.message || 'no se pudo descargar'
+      const notFound = /not found/i.test(message)
+        || String(downloadError?.statusCode) === '404'
+        || downloadError?.error === 'not_found'
+      if (notFound) missingPaths.add(path)
+      else copyFailures.push(`${path}: ${message}`)
       continue
     }
     const { error: uploadError } = await supabase.storage.from(PRIVATE_BUCKET).upload(path, blob, {
@@ -161,6 +174,7 @@ async function main() {
       upsert: true,
     })
     if (uploadError) copyFailures.push(`${path}: ${uploadError.message}`)
+    else copied += 1
   }
 
   if (copyFailures.length) {
@@ -169,11 +183,22 @@ async function main() {
     process.exitCode = 1
     return
   }
-  console.log(`Copiados ${uniquePaths.length} archivo(s) a ${PRIVATE_BUCKET}.`)
+  console.log(`Copiados ${copied} archivo(s) a ${PRIVATE_BUCKET}.`)
 
+  if (missingPaths.size) {
+    console.warn(`\nAdvertencia: ${missingPaths.size} archivo(s) referenciado(s) no existen en ${LEGACY_BUCKET}:`)
+    for (const path of missingPaths) {
+      console.warn(`- ${path}`)
+      for (const reference of references.filter(item => item.path === path)) {
+        console.warn(`    ${reference.table}.${reference.column} id=${reference.id}`)
+      }
+    }
+  }
+
+  const migratableRefs = references.filter(reference => !missingPaths.has(reference.path))
   let updated = 0
   const updateFailures = []
-  for (const reference of references) {
+  for (const reference of migratableRefs) {
     const { error } = await supabase
       .from(reference.table)
       .update({ [reference.column]: reference.path })
@@ -181,7 +206,7 @@ async function main() {
     if (error) updateFailures.push(`${reference.table}#${reference.id}: ${error.message}`)
     else updated += 1
   }
-  console.log(`Referencias actualizadas: ${updated}/${references.length}`)
+  console.log(`Referencias actualizadas: ${updated}/${references.length} (omitidas por archivo inexistente: ${references.length - migratableRefs.length})`)
   if (updateFailures.length) {
     console.error('Algunas referencias no se actualizaron; NO se borran los archivos antiguos:')
     for (const failure of updateFailures) console.error(`- ${failure}`)
@@ -189,12 +214,40 @@ async function main() {
     return
   }
 
+  const missingRefs = references.filter(reference => missingPaths.has(reference.path))
+  if (missingRefs.length && CLEAR_MISSING) {
+    let cleared = 0
+    const clearFailures = []
+    for (const reference of missingRefs) {
+      const { error } = await supabase
+        .from(reference.table)
+        .update({ [reference.column]: null })
+        .eq('id', reference.id)
+      if (error) clearFailures.push(`${reference.table}#${reference.id}: ${error.message}`)
+      else cleared += 1
+    }
+    console.log(`Referencias huérfanas limpiadas (NULL): ${cleared}/${missingRefs.length}`)
+    if (clearFailures.length) {
+      console.error('Algunas referencias huérfanas no se pudieron limpiar:')
+      for (const failure of clearFailures) console.error(`- ${failure}`)
+      process.exitCode = 1
+      return
+    }
+  } else if (missingRefs.length) {
+    console.warn('Las referencias a archivos inexistentes quedaron sin cambios. Puedes limpiarlas con --apply --clear-missing.')
+  }
+
   if (!DELETE_OLD) {
     console.log('Los archivos antiguos siguen en player-media. Valida la app y luego ejecuta con --apply --delete-old.')
     return
   }
 
-  await deleteLegacyCopies([...privateReferencedPaths])
+  // Incluye los paths recién actualizados en esta misma pasada.
+  const pathsToClean = new Set([
+    ...privateReferencedPaths,
+    ...migratableRefs.map(reference => reference.path),
+  ])
+  await deleteLegacyCopies([...pathsToClean])
 }
 
 main().catch(error => {

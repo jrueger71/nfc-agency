@@ -99,6 +99,15 @@ node scripts/migrar-documentos-privados.mjs --apply --delete-old
 Remove-Item Env:SUPABASE_SERVICE_ROLE_KEY
 ```
 
+Si una fila apunta a un PDF que ya no existe en `player-media`, el script
+informa el path y la tabla/id afectados, migra los demás archivos y no aborta
+toda la migración. Para dejar esa referencia huérfana en `NULL` (el enlace ya
+estaba roto), ejecuta:
+
+```powershell
+node scripts/migrar-documentos-privados.mjs --apply --clear-missing
+```
+
 La key se obtiene en Supabase → NFC → Project Settings → API Keys (service
 role / secret key). **No la pegues en el chat, no la guardes en `.env` y no la
 commitees.** El script no imprime la key.
