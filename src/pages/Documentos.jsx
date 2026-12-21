@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { generarContratoPDF } from '../lib/generarContrato'
 import { generarAnexoAPDF } from '../lib/generarAnexoA'
 import { formatRut } from '../lib/formatRut'
+import DocumentLink from '../components/DocumentLink'
+import { uploadPrivateDocument } from '../lib/privateDocuments'
 
 const GOLD = '#C9A84C'
 const INPUT = {
@@ -91,13 +93,11 @@ export default function Documentos() {
       const nombreArchivo = (player?.name || 'jugador').replace(/\s+/g, '_')
       const path = `contratos/historial/${tipo.replace(/\s+/g,'_')}_${nombreArchivo}_${Date.now()}.pdf`
       const blob = doc.output('blob')
-      const { error: upErr } = await supabase.storage.from('player-media').upload(path, blob, { contentType: 'application/pdf' })
-      if (upErr) throw upErr
-      const { data: { publicUrl } } = supabase.storage.from('player-media').getPublicUrl(path)
+      await uploadPrivateDocument(path, blob)
       const { error: insErr } = await supabase.from('generated_documents').insert({
         player_id: playerId,
         tipo,
-        pdf_url: publicUrl,
+        pdf_url: path,
         datos: datosForm,
         created_by_email: user?.email || null,
       })
@@ -533,9 +533,9 @@ function HistorialDocumentos({ docs, onUsarDatos }) {
               <button onClick={()=>onUsarDatos(d)} style={{fontSize:10,color:GOLD,background:'rgba(201,168,76,0.1)',border:'1px solid rgba(201,168,76,0.3)',borderRadius:4,padding:'4px 8px',cursor:'pointer',fontFamily:'inherit'}}>
                 CARGAR DATOS
               </button>
-              <a href={d.pdf_url} target="_blank" rel="noreferrer" style={{fontSize:10,color:'#4ade80',background:'rgba(74,222,128,0.1)',border:'1px solid rgba(74,222,128,0.3)',borderRadius:4,padding:'4px 8px',textDecoration:'none',fontFamily:'inherit'}}>
+              <DocumentLink value={d.pdf_url} style={{fontSize:10,color:'#4ade80',background:'rgba(74,222,128,0.1)',border:'1px solid rgba(74,222,128,0.3)',borderRadius:4,padding:'4px 8px',textDecoration:'none',fontFamily:'inherit'}}>
                 ⬇ DESCARGAR
-              </a>
+              </DocumentLink>
             </div>
           </div>
         ))}

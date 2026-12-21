@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import Cumpleanos from '../components/Cumpleanos'
+import DocumentLink from '../components/DocumentLink'
 import { useAuth } from '../App'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
 
@@ -438,7 +439,7 @@ export default function Dashboard() {
                     <td style={{ color:'#fff', fontWeight:500 }}>{p?.name||'—'}</td>
                     <td>{fmtDate(c.incorporation_date)}</td><td>{fmtDate(c.contract_date)}</td>
                     <td>{c.contract_duration_months ? c.contract_duration_months+' meses' : '—'}</td>
-                    <td>{c.contract_pdf_url ? <a href={c.contract_pdf_url} target="_blank" rel="noreferrer" style={{ color:GOLD }}>Ver PDF</a> : '—'}</td>
+                    <td>{c.contract_pdf_url ? <DocumentLink value={c.contract_pdf_url} style={{ color:GOLD }}>Ver PDF</DocumentLink> : '—'}</td>
                     <td><span className={`pill ${pc}`}>{es}</span></td>
                   </tr>
                 )

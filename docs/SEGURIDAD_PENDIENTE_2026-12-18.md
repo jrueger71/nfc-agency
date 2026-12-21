@@ -117,6 +117,9 @@ y cambiar el código que hoy publica `getPublicUrl()` para PDFs. Hasta hacerlo,
 no compartir enlaces de contratos/documentos fuera del equipo y revisar si hay
 URLs ya expuestas en noticias o mensajes.
 
+Esta segunda fase se implementó el 21-12-2026 con el bucket privado `nfc-docs`;
+ver `docs/DOCUMENTOS_PRIVADOS.md` para el orden de migración de archivos.
+
 ## 4. Medio — API-Football
 
 `VITE_API_FOOTBALL_KEY` viaja en el bundle público. Hay que rotarla y mover la

@@ -8,6 +8,7 @@ import ClubContractForm from '../components/ClubContractForm'
 import AgencyContractForm from '../components/AgencyContractForm'
 import TransactionForm from '../components/TransactionForm'
 import DocsEspeciales from '../components/DocsEspeciales'
+import DocumentLink from '../components/DocumentLink'
 import { generarReporteCalzadoPDF } from '../lib/generarReporteCalzado'
 import { generarFichaJugadorPDF, nombreArchivoFichaJugador } from '../lib/generarPortafolio'
 
@@ -771,7 +772,7 @@ export default function PlayersAdmin() {
                               <td>{fmt$(c.salary)}</td>
                               <td>{c.commission_percentage ? c.commission_percentage + '%' : fmt$(c.commission_fixed)}</td>
                               <td><span className={`pill ${c.contract_active ? 'pill-ok' : 'pill-off'}`}>{c.contract_active ? 'VIGENTE' : 'INACTIVO'}</span></td>
-                              <td>{c.contract_pdf_url ? <a href={c.contract_pdf_url} target="_blank" rel="noreferrer" style={{ color: GOLD, fontSize: 10 }}>Ver PDF</a> : '—'}</td>
+                              <td>{c.contract_pdf_url ? <DocumentLink value={c.contract_pdf_url} style={{ color: GOLD, fontSize: 10 }}>Ver PDF</DocumentLink> : '—'}</td>
                               <td><button style={EDIT_BTN} onClick={() => setModal({ type: 'club', data: c, playerId: p.id, playerName: p.name })}>Editar</button></td>
                             </tr>
                           ))}
@@ -826,7 +827,7 @@ export default function PlayersAdmin() {
                                 <td>{fmtDate(c.contract_date)}</td>
                                 <td>{c.contract_duration_months ? c.contract_duration_months + ' meses' : '—'}</td>
                                 <td><span className={`pill ${pc}`}>{es}</span></td>
-                                <td>{c.contract_pdf_url ? <a href={c.contract_pdf_url} target="_blank" rel="noreferrer" style={{ color: GOLD, fontSize: 10 }}>Ver PDF</a> : '—'}</td>
+                                <td>{c.contract_pdf_url ? <DocumentLink value={c.contract_pdf_url} style={{ color: GOLD, fontSize: 10 }}>Ver PDF</DocumentLink> : '—'}</td>
                                 <td><button style={EDIT_BTN} onClick={() => setModal({ type: 'agency', data: c, playerId: p.id, playerName: p.name })}>Editar</button></td>
                               </tr>
                             )

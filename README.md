@@ -94,3 +94,7 @@ físicas está documentada en
 [`docs/ACTUALIZACION_TRANSFERMARKT_Y_FISICO_2026-12-18.md`](docs/ACTUALIZACION_TRANSFERMARKT_Y_FISICO_2026-12-18.md);
 el SQL consolidado para copiar está en
 `supabase/scripts/APLICAR_EN_NFC_2026-12-18.sql`.
+
+La separación de contratos y PDFs a un bucket privado (`nfc-docs`) y el script
+para migrar los documentos existentes están en
+[`docs/DOCUMENTOS_PRIVADOS.md`](docs/DOCUMENTOS_PRIVADOS.md).

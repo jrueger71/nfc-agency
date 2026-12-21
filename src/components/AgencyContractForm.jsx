@@ -1,5 +1,7 @@
 import { useState, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import DocumentLink from './DocumentLink'
+import { documentDisplayName, removeDocument, uploadPrivateDocument } from '../lib/privateDocuments'
 
 const INPUT = {
   width: '100%',
@@ -44,12 +46,6 @@ export default function AgencyContractForm({ contract, playerId, playerName, pla
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
-  const getPdfName = (url) => {
-    if (!url) return null
-    const parts = url.split('/')
-    return decodeURIComponent(parts[parts.length - 1])
-  }
-
   const handleUploadPdf = async (file) => {
     if (!file) return
     if (file.type !== 'application/pdf') { setMsg('Solo se permiten archivos PDF'); return }
@@ -57,12 +53,16 @@ export default function AgencyContractForm({ contract, playerId, playerName, pla
     const year = new Date().getFullYear()
     const safeName = (playerName || 'Jugador').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '')
     const tipoSlug = (form.tipo || 'Contrato').replace(/[^a-zA-Z]/g, '')
-    const fileName = `contratos/${tipoSlug}_NFC_${safeName}_${year}.pdf`
+    const fileName = `contratos/${tipoSlug}_NFC_${safeName}_${year}_${Date.now()}.pdf`
 
-    const { error } = await supabase.storage.from('player-media').upload(fileName, file, { upsert: true })
-    if (error) { setUploading(false); setMsg('Error: ' + error.message); return }
-    const { data: { publicUrl } } = supabase.storage.from('player-media').getPublicUrl(fileName)
-    set('contract_pdf_url', publicUrl)
+    try {
+      await uploadPrivateDocument(fileName, file)
+    } catch (error) {
+      setUploading(false)
+      setMsg('Error: ' + error.message)
+      return
+    }
+    set('contract_pdf_url', fileName)
     setUploading(false)
     setMsg('✓ PDF subido correctamente')
     setTimeout(() => setMsg(''), 3000)
@@ -72,8 +72,12 @@ export default function AgencyContractForm({ contract, playerId, playerName, pla
     if (!window.confirm('¿Eliminar el PDF de este contrato?')) return
     const url = form.contract_pdf_url
     if (url) {
-      const path = url.split('/player-media/')[1]
-      if (path) await supabase.storage.from('player-media').remove([path])
+      try {
+        await removeDocument(url)
+      } catch (error) {
+        setMsg('Error al eliminar el PDF: ' + error.message)
+        return
+      }
     }
     set('contract_pdf_url', '')
   }
@@ -191,15 +195,15 @@ export default function AgencyContractForm({ contract, playerId, playerName, pla
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 18 }}>📄</span>
                 <div>
-                  <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 600 }}>{getPdfName(form.contract_pdf_url)}</div>
+                  <div style={{ fontSize: 12, color: '#4ade80', fontWeight: 600 }}>{documentDisplayName(form.contract_pdf_url)}</div>
                   <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)' }}>PDF subido · listo para usar</div>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <a href={form.contract_pdf_url} target="_blank" rel="noreferrer"
+                <DocumentLink value={form.contract_pdf_url}
                   style={{ fontSize: 11, color: GOLD, background: 'rgba(201,168,76,0.1)', border: '1px solid rgba(201,168,76,0.3)', borderRadius: 4, padding: '4px 10px', textDecoration: 'none' }}>
                   Ver PDF
-                </a>
+                </DocumentLink>
                 <button onClick={handleRemovePdf}
                   style={{ fontSize: 11, color: '#f87171', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.2)', borderRadius: 4, padding: '4px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
                   Eliminar
