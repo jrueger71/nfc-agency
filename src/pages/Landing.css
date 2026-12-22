@@ -1,0 +1,1316 @@
+/* Landing pública — dirección Matchday / Broadcast con titular Editorial Nocturno */
+.nfc-landing {
+  --nfc-bg: #050912;
+  --nfc-panel: #0d1730;
+  --nfc-ink: #f7f3e8;
+  --nfc-navy: #08142e;
+  --nfc-gold: #c9a84c;
+  --nfc-gold-soft: rgba(201, 168, 76, 0.22);
+  --nfc-muted: rgba(247, 243, 232, 0.62);
+  --nfc-green: #60d3ac;
+  background: var(--nfc-bg);
+  color: var(--nfc-ink);
+  font-family: 'Barlow', sans-serif;
+  overflow-x: hidden;
+}
+
+.nfc-landing img { display: block; max-width: 100%; }
+.nfc-landing a { color: inherit; }
+.nfc-landing button { font-family: inherit; }
+.nfc-landing :focus-visible { outline: 2px solid var(--nfc-gold); outline-offset: 4px; }
+
+.nfc-wrap {
+  width: min(1312px, calc(100% - 48px));
+  margin-inline: auto;
+  position: relative;
+}
+
+.nfc-kicker {
+  color: var(--nfc-gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.7px;
+  text-transform: uppercase;
+}
+
+.nfc-h2 {
+  margin: 0;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(56px, 5.5vw, 76px);
+  font-weight: 400;
+  line-height: 0.84;
+  letter-spacing: 2px;
+}
+
+.nfc-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  margin-bottom: 32px;
+  position: relative;
+  z-index: 1;
+}
+
+.nfc-section-side {
+  color: rgba(247, 243, 232, 0.52);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.45px;
+  line-height: 1.5;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.nfc-section-side strong {
+  display: block;
+  color: var(--nfc-gold);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 0.9;
+  margin-bottom: 5px;
+}
+
+/* HERO -------------------------------------------------------------------- */
+.nfc-hero {
+  position: relative;
+  min-height: 830px;
+  overflow: hidden;
+  background: var(--nfc-bg);
+  scroll-margin-top: 92px;
+}
+
+.nfc-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #050912 0%, #050912 44%, rgba(5, 9, 18, 0.94) 54%, rgba(5, 9, 18, 0.58) 68%, rgba(5, 9, 18, 0.1) 87%, transparent 100%);
+}
+
+.nfc-hero-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(50%, 780px);
+  height: 100%;
+  z-index: 1;
+  overflow: hidden;
+  clip-path: polygon(19% 0, 100% 0, 100% 100%, 0 100%);
+  background:
+    radial-gradient(circle at 60% 25%, rgba(201, 168, 76, 0.2), transparent 47%),
+    #111827;
+}
+
+.nfc-hero-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  filter: contrast(1.05) saturate(0.86);
+  animation: nfcHeroZoom 22s ease-out both;
+}
+
+.nfc-hero-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(5, 9, 18, 0.86), transparent 47%, rgba(5, 9, 18, 0.15));
+  pointer-events: none;
+}
+
+.nfc-hero-photo.is-empty::before {
+  content: 'NFC';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 170px;
+  color: rgba(201, 168, 76, 0.28);
+  letter-spacing: 6px;
+}
+
+.nfc-hero-inner {
+  min-height: 830px;
+  position: relative;
+  z-index: 3;
+}
+
+.nfc-hero-copy {
+  width: 790px;
+  max-width: 100%;
+  padding: 66px 0 156px 64px;
+  position: relative;
+  z-index: 2;
+}
+
+.nfc-hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--nfc-gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.6px;
+  text-transform: uppercase;
+}
+
+.nfc-tag-box {
+  padding: 7px 10px;
+  background: var(--nfc-gold);
+  color: var(--nfc-navy);
+  letter-spacing: 2px;
+}
+
+.nfc-hero-title {
+  display: flex;
+  flex-direction: column;
+  margin: 23px 0 0;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(74px, 9vw, 132px);
+  font-weight: 400;
+  line-height: 0.82;
+  letter-spacing: 2px;
+}
+
+.nfc-hero-title .is-gold { color: var(--nfc-gold); }
+.nfc-hero-title .is-outline {
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(247, 243, 232, 0.72);
+}
+
+.nfc-hero-subline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+  color: rgba(247, 243, 232, 0.78);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.45px;
+  text-transform: uppercase;
+}
+
+.nfc-hero-subline i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nfc-gold);
+}
+
+.nfc-hero-lede {
+  width: 475px;
+  max-width: 100%;
+  margin: 17px 0 0;
+  color: var(--nfc-muted);
+  font-size: 17px;
+  line-height: 1.58;
+}
+
+.nfc-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 13px;
+  margin-top: 27px;
+}
+
+.nfc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 23px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.nfc-btn:hover { transform: translateY(-2px); }
+.nfc-btn .arr { font-size: 19px; line-height: 0.7; }
+.nfc-btn-gold { background: var(--nfc-gold); color: var(--nfc-navy); border: 1px solid var(--nfc-gold); }
+.nfc-btn-gold:hover { background: #d7b75f; }
+.nfc-btn-line { color: var(--nfc-ink); background: transparent; border: 1px solid rgba(247, 243, 232, 0.32); }
+.nfc-btn-line:hover { border-color: var(--nfc-gold); color: var(--nfc-gold); }
+
+.nfc-scoreboard {
+  position: absolute;
+  left: 0;
+  bottom: 40px;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(637px, 100%);
+  min-height: 104px;
+  border: 1px solid rgba(201, 168, 76, 0.34);
+  background: rgba(6, 13, 31, 0.9);
+  backdrop-filter: blur(8px);
+}
+
+.nfc-score {
+  padding: 15px 20px;
+  border-right: 1px solid rgba(201, 168, 76, 0.22);
+}
+
+.nfc-score:last-child { border-right: 0; }
+.nfc-score strong {
+  display: block;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 45px;
+  font-weight: 400;
+  line-height: 0.85;
+  color: var(--nfc-ink);
+}
+.nfc-score strong.is-gold { color: var(--nfc-gold); }
+.nfc-score span {
+  display: block;
+  margin-top: 8px;
+  color: rgba(247, 243, 232, 0.52);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.45px;
+  text-transform: uppercase;
+}
+
+.nfc-floating {
+  position: absolute;
+  right: 0;
+  bottom: 29px;
+  z-index: 5;
+  display: block;
+  width: 188px;
+  height: 238px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--nfc-panel);
+  border: 2px solid var(--nfc-ink);
+  transform: rotate(4deg);
+  box-shadow: 0 18px 35px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.nfc-floating:hover { transform: rotate(1deg) translateY(-4px); border-color: var(--nfc-gold); }
+.nfc-floating img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.nfc-floating::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(5, 9, 18, 0.92), transparent 55%);
+}
+.nfc-floating-name {
+  position: absolute;
+  left: 13px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1;
+  color: var(--nfc-ink);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: 1px;
+  text-align: left;
+}
+
+.nfc-hero-vertical {
+  position: absolute;
+  top: 290px;
+  right: -30px;
+  z-index: 4;
+  writing-mode: vertical-rl;
+  color: rgba(247, 243, 232, 0.48);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+/* GOLD TICKER -------------------------------------------------------------- */
+.nfc-gold-band {
+  position: relative;
+  z-index: 5;
+  height: 74px;
+  overflow: hidden;
+  border-top: 3px solid var(--nfc-ink);
+  border-bottom: 3px solid var(--nfc-ink);
+  background: var(--nfc-gold);
+  color: var(--nfc-navy);
+}
+
+.nfc-ticker-track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  align-items: center;
+  animation: nfcTicker 36s linear infinite;
+  will-change: transform;
+}
+
+.nfc-ticker-group {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding-right: 22px;
+  white-space: nowrap;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 29px;
+  letter-spacing: 1.6px;
+}
+
+.nfc-ticker-group span { display: inline-block; }
+.nfc-ticker-group span.is-strong { color: var(--nfc-ink); }
+.nfc-ticker-group i { display: inline-block; width: 28px; height: 3px; background: var(--nfc-navy); }
+
+/* PLANTEL ------------------------------------------------------------------ */
+.nfc-roster {
+  position: relative;
+  overflow: hidden;
+  background: #060c1a;
+  padding: 76px 0 78px;
+  scroll-margin-top: 92px;
+}
+
+.nfc-roster::before {
+  content: 'TALENTO';
+  position: absolute;
+  left: 26px;
+  top: -18px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 270px;
+  line-height: 1;
+  letter-spacing: 4px;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(201, 168, 76, 0.09);
+  pointer-events: none;
+}
+
+.nfc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 28px;
+  position: relative;
+  z-index: 1;
+}
+
+.nfc-filter {
+  padding: 8px 17px;
+  border: 1px solid rgba(201, 168, 76, 0.25);
+  border-radius: 2px;
+  background: transparent;
+  color: rgba(247, 243, 232, 0.64);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.nfc-filter:hover { border-color: var(--nfc-gold); color: var(--nfc-gold); }
+.nfc-filter.is-active { background: var(--nfc-gold); border-color: var(--nfc-gold); color: var(--nfc-navy); }
+
+.nfc-player-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+}
+
+.nfc-player-card {
+  position: relative;
+  display: block;
+  height: 430px;
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.34);
+  background: var(--nfc-panel);
+  color: var(--nfc-ink);
+  text-decoration: none;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.nfc-player-card::before {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: var(--nfc-gold);
+}
+
+.nfc-player-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--nfc-gold);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.28);
+}
+
+.nfc-player-photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 25%, rgba(201, 168, 76, 0.22), transparent 52%),
+    #111c36;
+}
+
+.nfc-player-photo img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  filter: saturate(0.88) contrast(1.05);
+  transition: transform 0.55s ease;
+}
+
+.nfc-player-card:hover .nfc-player-photo img { transform: scale(1.035); }
+
+.nfc-player-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(to top, rgba(5, 9, 18, 0.96) 0%, rgba(5, 9, 18, 0.58) 24%, transparent 58%, rgba(5, 9, 18, 0.15));
+}
+
+.nfc-player-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(201, 168, 76, 0.45);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 100px;
+  letter-spacing: 2px;
+}
+
+.nfc-player-badge {
+  position: absolute;
+  z-index: 5;
+  top: 20px;
+  left: 14px;
+  padding: 5px 8px;
+  color: var(--nfc-navy);
+  background: var(--nfc-gold);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.nfc-player-badge.is-loan { background: var(--nfc-green); color: #042015; }
+.nfc-player-badge.is-off { background: rgba(247, 243, 232, 0.68); color: var(--nfc-navy); }
+
+.nfc-player-no {
+  position: absolute;
+  z-index: 5;
+  top: 17px;
+  right: 14px;
+  color: rgba(247, 243, 232, 0.6);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 54px;
+  font-weight: 400;
+  line-height: 0.8;
+}
+
+.nfc-player-info {
+  position: absolute;
+  z-index: 5;
+  left: 18px;
+  right: 18px;
+  bottom: 17px;
+}
+
+.nfc-player-pos {
+  margin-bottom: 5px;
+  color: var(--nfc-gold);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.75px;
+  text-transform: uppercase;
+}
+
+.nfc-player-name {
+  margin: 0;
+  color: var(--nfc-ink);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(28px, 2.7vw, 38px);
+  font-weight: 400;
+  line-height: 0.88;
+  letter-spacing: 0.8px;
+}
+
+.nfc-player-club {
+  margin: 8px 0 0;
+  color: rgba(247, 243, 232, 0.7);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.nfc-player-loan {
+  display: block;
+  margin-top: 4px;
+  color: var(--nfc-green);
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.nfc-player-more {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 13px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(247, 243, 232, 0.19);
+  color: rgba(247, 243, 232, 0.58);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.nfc-player-more b { color: var(--nfc-gold); font-size: 20px; font-weight: 400; }
+
+.nfc-state {
+  padding: 60px 20px;
+  color: rgba(247, 243, 232, 0.64);
+  text-align: center;
+  font-size: 14px;
+}
+
+.nfc-state .nfc-btn { margin-top: 18px; }
+.nfc-state-loading { color: var(--nfc-gold); font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; }
+
+/* CLUBES ------------------------------------------------------------------- */
+.nfc-clubs {
+  position: relative;
+  z-index: 2;
+  padding: 25px 0;
+  border-top: 1px solid rgba(201, 168, 76, 0.22);
+  border-bottom: 1px solid rgba(201, 168, 76, 0.22);
+  background: #050912;
+}
+
+.nfc-clubs-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.nfc-clubs-label {
+  flex: 0 0 auto;
+  color: var(--nfc-gold);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 23px;
+  line-height: 0.95;
+  letter-spacing: 1.3px;
+}
+
+.nfc-club-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  padding-top: 1px;
+}
+
+.nfc-club-chip {
+  color: rgba(247, 243, 232, 0.62);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+/* EQUIPO ------------------------------------------------------------------- */
+.nfc-team {
+  position: relative;
+  overflow: hidden;
+  padding: 80px 0 86px;
+  background: #060c1a;
+  scroll-margin-top: 92px;
+}
+
+.nfc-team::after {
+  content: '';
+  position: absolute;
+  right: -170px;
+  top: 55px;
+  width: 440px;
+  height: 440px;
+  border: 1px solid rgba(201, 168, 76, 0.22);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.nfc-team-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 40px;
+  margin-bottom: 36px;
+  position: relative;
+  z-index: 1;
+}
+
+.nfc-team-intro {
+  width: 390px;
+  max-width: 100%;
+  margin: 0 0 5px;
+  color: var(--nfc-muted);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.nfc-team-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  position: relative;
+  z-index: 1;
+}
+
+.nfc-team-card {
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.22);
+  background: var(--nfc-panel);
+  transition: transform 0.25s ease, border-color 0.25s ease;
+}
+
+.nfc-team-card:hover { transform: translateY(-4px); border-color: rgba(201, 168, 76, 0.72); }
+
+.nfc-team-photo {
+  height: 305px;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(201, 168, 76, 0.18), transparent 59%),
+    #172344;
+}
+
+.nfc-team-photo img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  filter: saturate(0.88) contrast(1.03);
+}
+
+.nfc-team-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(to top, rgba(5, 9, 18, 0.82), transparent 42%);
+}
+
+.nfc-team-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(201, 168, 76, 0.43);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 92px;
+  letter-spacing: 2px;
+}
+
+.nfc-team-info { padding: 20px 22px 24px; }
+.nfc-team-name {
+  margin: 0 0 4px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.8px;
+}
+
+.nfc-team-role { color: var(--nfc-gold); font-size: 12px; font-weight: 700; }
+.nfc-team-license {
+  margin-top: 5px;
+  color: rgba(247, 243, 232, 0.4);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.nfc-team-bio {
+  margin: 16px 0 0;
+  color: rgba(247, 243, 232, 0.58);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* NOTICIAS ----------------------------------------------------------------- */
+.nfc-news {
+  padding: 80px 0 84px;
+  background: var(--nfc-bg);
+  scroll-margin-top: 92px;
+}
+
+.nfc-news-layout {
+  display: grid;
+  grid-template-columns: 1.42fr 0.9fr;
+  gap: 22px;
+  margin-top: 34px;
+}
+
+.nfc-news-layout.is-single { grid-template-columns: 1fr; }
+
+.nfc-news-feature {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  min-height: 420px;
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.3);
+  background: var(--nfc-panel);
+}
+
+.nfc-news-feature-media {
+  position: relative;
+  min-height: 420px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(201, 168, 76, 0.2), transparent 54%),
+    #111c36;
+}
+
+.nfc-news-feature-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.9) contrast(1.04);
+}
+
+.nfc-news-feature-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(5, 9, 18, 0.2), transparent 40%, rgba(5, 9, 18, 0.25));
+}
+
+.nfc-news-feature-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 30px 31px 30px 32px;
+  border-left: 1px solid rgba(201, 168, 76, 0.17);
+}
+
+.nfc-news-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.nfc-news-badge {
+  display: inline-block;
+  padding: 5px 9px;
+  border: 1px solid;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.nfc-news-date {
+  color: rgba(247, 243, 232, 0.42);
+  font-size: 11px;
+  letter-spacing: 0.8px;
+}
+
+.nfc-news-title {
+  margin: 14px 0 12px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(33px, 3.3vw, 47px);
+  font-weight: 400;
+  line-height: 0.94;
+  letter-spacing: 0.7px;
+}
+
+.nfc-news-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  margin: 0;
+  color: rgba(247, 243, 232, 0.6);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.nfc-news-side { display: flex; flex-direction: column; gap: 14px; }
+
+.nfc-news-item {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  min-height: 132px;
+  overflow: hidden;
+  border: 1px solid rgba(201, 168, 76, 0.2);
+  background: var(--nfc-panel);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.nfc-news-item:hover { border-color: var(--nfc-gold); transform: translateX(3px); }
+.nfc-news-item-media { min-height: 132px; overflow: hidden; background: #111c36; }
+.nfc-news-item-media img { width: 100%; height: 100%; object-fit: cover; filter: saturate(0.88); }
+.nfc-news-item-body { padding: 13px 14px 13px 15px; }
+.nfc-news-item-title {
+  margin: 8px 0 0;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: 0.4px;
+}
+.nfc-news-empty {
+  padding: 48px 24px;
+  border: 1px dashed rgba(201, 168, 76, 0.3);
+  color: rgba(247, 243, 232, 0.5);
+  text-align: center;
+  font-size: 14px;
+}
+
+/* CONTACTO ----------------------------------------------------------------- */
+.nfc-contact {
+  position: relative;
+  overflow: hidden;
+  padding: 80px 0 86px;
+  background: #060c1a;
+  scroll-margin-top: 92px;
+}
+
+.nfc-contact::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 46%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--nfc-gold), transparent);
+}
+
+.nfc-contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 66px;
+  align-items: start;
+  position: relative;
+  z-index: 1;
+}
+
+.nfc-contact-copy,
+.nfc-contact-form { min-width: 0; }
+
+.nfc-contact-copy .nfc-h2 { margin-top: 13px; font-size: clamp(64px, 6vw, 92px); }
+.nfc-contact-copy > p {
+  width: 435px;
+  max-width: 100%;
+  margin: 18px 0 0;
+  color: var(--nfc-muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.nfc-contact-details {
+  display: grid;
+  gap: 10px;
+  width: 435px;
+  max-width: 100%;
+  margin-top: 34px;
+  padding-top: 21px;
+  border-top: 1px solid rgba(201, 168, 76, 0.22);
+}
+
+.nfc-contact-detail { color: rgba(247, 243, 232, 0.63); font-size: 13px; line-height: 1.45; }
+.nfc-contact-detail b {
+  display: inline-block;
+  min-width: 81px;
+  color: var(--nfc-gold);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.nfc-contact-form {
+  position: relative;
+  padding: 28px;
+  border: 1px solid rgba(201, 168, 76, 0.34);
+  background: var(--nfc-panel);
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.37);
+}
+
+.nfc-contact-form::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 28px;
+  width: 76px;
+  height: 3px;
+  background: var(--nfc-gold);
+}
+
+.nfc-form-title {
+  margin-bottom: 18px;
+  color: var(--nfc-gold);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 23px;
+  letter-spacing: 1.3px;
+}
+
+.nfc-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.nfc-field { display: flex; flex-direction: column; gap: 5px; }
+.nfc-field + .nfc-field { margin-top: 12px; }
+.nfc-form-row .nfc-field + .nfc-field { margin-top: 0; }
+.nfc-field label {
+  color: rgba(247, 243, 232, 0.53);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+.nfc-field input,
+.nfc-field textarea {
+  width: 100%;
+  border: 1px solid rgba(201, 168, 76, 0.22);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--nfc-ink);
+  font-family: 'Barlow', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  outline: none;
+  padding: 12px 13px;
+}
+.nfc-field input::placeholder,
+.nfc-field textarea::placeholder { color: rgba(247, 243, 232, 0.3); }
+.nfc-field input:focus,
+.nfc-field textarea:focus { border-color: var(--nfc-gold); background: rgba(255, 255, 255, 0.065); }
+.nfc-field textarea { min-height: 112px; resize: vertical; }
+
+.nfc-form-submit {
+  width: 100%;
+  margin-top: 16px;
+  padding: 15px 20px;
+  border: 1px solid var(--nfc-gold);
+  border-radius: 2px;
+  background: var(--nfc-gold);
+  color: var(--nfc-navy);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.nfc-form-submit:hover { background: #d7b75f; transform: translateY(-2px); }
+
+.nfc-form-msg {
+  margin-top: 13px;
+  color: var(--nfc-gold);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.nfc-form-note {
+  margin-top: 13px;
+  color: rgba(247, 243, 232, 0.38);
+  font-size: 10px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+/* CIERRE ------------------------------------------------------------------- */
+.nfc-closing {
+  position: relative;
+  overflow: hidden;
+  min-height: 300px;
+  background: #f1e8d3;
+  color: var(--nfc-navy);
+}
+
+.nfc-closing::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 390px;
+  height: 100%;
+  background: var(--nfc-gold);
+  transform: skewX(-17deg);
+  transform-origin: bottom right;
+  opacity: 0.92;
+}
+
+.nfc-closing::after {
+  content: '18';
+  position: absolute;
+  right: 175px;
+  bottom: -73px;
+  color: rgba(8, 20, 46, 0.09);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 410px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.nfc-closing-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  min-height: 300px;
+  position: relative;
+  z-index: 1;
+}
+
+.nfc-closing-kicker {
+  margin-bottom: 8px;
+  color: #92732c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.6px;
+  text-transform: uppercase;
+}
+
+.nfc-closing h2 {
+  margin: 0;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(58px, 6vw, 84px);
+  font-weight: 400;
+  line-height: 0.84;
+  letter-spacing: 2px;
+}
+
+.nfc-closing p {
+  margin: 12px 0 0;
+  color: rgba(8, 20, 46, 0.68);
+  font-size: 16px;
+}
+
+.nfc-closing-cta {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-right: 115px;
+  color: var(--nfc-navy);
+  text-decoration: none;
+}
+
+.nfc-closing-cta span {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+.nfc-closing-cta b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  background: var(--nfc-navy);
+  color: var(--nfc-gold);
+  font-size: 34px;
+  font-weight: 400;
+}
+
+/* FOOTER ------------------------------------------------------------------- */
+.nfc-footer {
+  position: relative;
+  z-index: 2;
+  padding: 26px 0;
+  background: var(--nfc-bg);
+  border-top: 1px solid rgba(201, 168, 76, 0.14);
+  color: rgba(247, 243, 232, 0.38);
+  font-size: 10px;
+  letter-spacing: 1.25px;
+}
+
+.nfc-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.nfc-footer-brand { display: flex; align-items: center; gap: 20px; }
+.nfc-footer-brand img { width: auto; height: 35px; opacity: 0.88; }
+.nfc-footer-inner p { margin: 0; line-height: 1.6; }
+.nfc-footer-inner p:last-child { text-align: right; }
+
+/* ANIMACIONES -------------------------------------------------------------- */
+@keyframes nfcTicker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes nfcHeroZoom {
+  from { transform: scale(1.035); }
+  to { transform: scale(1); }
+}
+
+/* RESPONSIVE --------------------------------------------------------------- */
+@media (max-width: 1180px) {
+  .nfc-hero-copy { padding-left: 28px; padding-top: 60px; }
+  .nfc-hero-title { font-size: clamp(70px, 9.1vw, 116px); }
+  .nfc-hero-photo { width: min(51%, 690px); }
+  .nfc-hero-vertical { right: -22px; }
+  .nfc-player-grid { gap: 12px; }
+}
+
+@media (max-width: 1024px) {
+  .nfc-hero { min-height: 780px; }
+  .nfc-hero-inner { min-height: 780px; }
+  .nfc-hero-copy { width: 73%; padding: 58px 0 170px 0; }
+  .nfc-hero-photo { width: 57%; max-width: 620px; clip-path: polygon(26% 0, 100% 0, 100% 100%, 0 100%); }
+  .nfc-hero-title { font-size: clamp(68px, 9.7vw, 104px); }
+  .nfc-hero-lede { width: 420px; }
+  .nfc-floating { display: none; }
+  .nfc-hero-vertical { display: none; }
+  .nfc-player-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nfc-team-intro { width: 330px; }
+}
+
+@media (max-width: 860px) {
+  .nfc-hero { min-height: auto; }
+  .nfc-hero::before { background: linear-gradient(180deg, rgba(5, 9, 18, 0.08) 0%, rgba(5, 9, 18, 0.65) 47%, rgba(5, 9, 18, 0.94) 75%, #050912 100%); }
+  .nfc-hero-photo { inset: 0; width: 100%; max-width: none; height: 100%; clip-path: none; opacity: 0.43; }
+  .nfc-hero-photo img { object-position: center 24%; }
+  .nfc-hero-inner { min-height: 0; padding-bottom: 38px; }
+  .nfc-hero-copy { width: 100%; padding: 46px 0 0; }
+  .nfc-hero-title { font-size: clamp(68px, 13vw, 108px); }
+  .nfc-hero-lede { width: 470px; }
+  .nfc-scoreboard { position: static; width: 100%; margin-top: 29px; background: rgba(6, 13, 31, 0.82); }
+  .nfc-gold-band { height: 64px; }
+  .nfc-ticker-group { font-size: 24px; }
+  .nfc-section-head, .nfc-team-head { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .nfc-section-side, .nfc-team-intro { text-align: left; }
+  .nfc-team-intro { width: 100%; }
+  .nfc-team-grid { grid-template-columns: 1fr; }
+  .nfc-team-card { display: grid; grid-template-columns: 0.9fr 1.1fr; }
+  .nfc-team-photo { height: 100%; min-height: 270px; }
+  .nfc-team-info { align-self: center; }
+  .nfc-news-layout { grid-template-columns: 1fr; }
+  .nfc-news-side { display: grid; grid-template-columns: 1fr 1fr; }
+  .nfc-contact-grid { grid-template-columns: minmax(0, 1fr); gap: 42px; }
+  .nfc-closing-inner { min-height: 260px; }
+  .nfc-closing-cta { padding-right: 18px; }
+  .nfc-closing h2 { font-size: clamp(54px, 9vw, 76px); }
+}
+
+@media (max-width: 700px) {
+  .nfc-wrap { width: calc(100% - 32px); }
+  .nfc-hero-copy { padding-top: 35px; }
+  .nfc-hero-tag { gap: 9px; font-size: 9px; letter-spacing: 1.6px; }
+  .nfc-tag-box { padding: 6px 7px; }
+  .nfc-hero-title { font-size: clamp(68px, 17vw, 100px); margin-top: 19px; }
+  .nfc-hero-subline { gap: 8px; font-size: 10px; letter-spacing: 1.05px; margin-top: 19px; }
+  .nfc-hero-lede { font-size: 15px; margin-top: 14px; }
+  .nfc-hero-actions { margin-top: 22px; }
+  .nfc-score { padding: 12px 11px; }
+  .nfc-score strong { font-size: 34px; }
+  .nfc-score span { font-size: 8px; letter-spacing: 1px; line-height: 1.35; }
+  .nfc-gold-band { height: 56px; }
+  .nfc-ticker-group { font-size: 21px; gap: 16px; padding-right: 16px; }
+  .nfc-ticker-group i { width: 18px; height: 2px; }
+  .nfc-roster, .nfc-team, .nfc-news, .nfc-contact { padding-top: 58px; padding-bottom: 60px; }
+  .nfc-h2 { font-size: clamp(48px, 12vw, 66px); }
+  .nfc-roster::before { font-size: 190px; top: 2px; }
+  .nfc-section-side { font-size: 10px; letter-spacing: 1px; }
+  .nfc-section-side strong { font-size: 24px; line-height: 1; }
+  .nfc-player-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .nfc-player-card { height: 330px; }
+  .nfc-player-info { left: 12px; right: 12px; bottom: 11px; }
+  .nfc-player-name { font-size: 27px; }
+  .nfc-player-pos { font-size: 8px; letter-spacing: 1.1px; margin-bottom: 4px; }
+  .nfc-player-club { font-size: 10px; margin-top: 5px; }
+  .nfc-player-loan { font-size: 8px; }
+  .nfc-player-badge { top: 15px; left: 10px; padding: 4px 6px; font-size: 7px; }
+  .nfc-player-no { top: 12px; right: 10px; font-size: 42px; }
+  .nfc-player-more { margin-top: 8px; padding-top: 7px; font-size: 8px; }
+  .nfc-player-more b { font-size: 16px; }
+  .nfc-clubs-inner { flex-direction: column; gap: 11px; }
+  .nfc-club-list { gap: 7px 17px; }
+  .nfc-club-chip { font-size: 9px; letter-spacing: .7px; }
+  .nfc-team-card { display: block; }
+  .nfc-team-photo { height: 250px; min-height: 0; }
+  .nfc-team-info { padding: 17px 18px 21px; }
+  .nfc-team-name { font-size: 30px; }
+  .nfc-team-bio { font-size: 12px; margin-top: 13px; }
+  .nfc-news-side { grid-template-columns: 1fr; }
+  .nfc-news-feature { grid-template-columns: 1fr; }
+  .nfc-news-feature-media { min-height: 220px; }
+  .nfc-news-feature-body { padding: 22px 20px 24px; border-left: 0; border-top: 1px solid rgba(201, 168, 76, 0.17); }
+  .nfc-news-title { font-size: clamp(33px, 8vw, 42px); }
+  .nfc-news-item { grid-template-columns: 102px 1fr; }
+  .nfc-news-item-media { min-height: 112px; }
+  .nfc-news-item-title { font-size: 20px; }
+  .nfc-contact-copy .nfc-h2 { font-size: clamp(59px, 15vw, 84px); }
+  .nfc-contact-copy > p,
+  .nfc-contact-details { width: 100%; }
+  .nfc-contact-form { padding: 22px 18px 21px; }
+  .nfc-form-row { grid-template-columns: 1fr; gap: 0; }
+  .nfc-form-row .nfc-field + .nfc-field { margin-top: 12px; }
+  .nfc-contact-detail b { display: block; min-width: 0; margin-bottom: 2px; }
+  .nfc-closing::before { width: 130px; }
+  .nfc-closing::after { right: 22px; bottom: -34px; font-size: 230px; }
+  .nfc-closing-inner { min-height: 0; padding: 36px 0; flex-direction: column; align-items: flex-start; gap: 22px; }
+  .nfc-closing-cta { padding-right: 0; }
+  .nfc-closing h2 { font-size: 61px; }
+  .nfc-closing p { max-width: 260px; font-size: 14px; }
+  .nfc-closing-cta b { width: 68px; height: 68px; font-size: 29px; }
+  .nfc-footer { padding: 22px 0; }
+  .nfc-footer-inner { align-items: flex-start; flex-direction: column; gap: 15px; }
+  .nfc-footer-inner p:last-child { text-align: left; }
+}
+
+@media (max-width: 380px) {
+  .nfc-player-grid { grid-template-columns: 1fr; }
+  .nfc-player-card { height: 390px; }
+  .nfc-player-name { font-size: 34px; }
+  .nfc-player-badge { font-size: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nfc-ticker-track,
+  .nfc-hero-photo img { animation: none; }
+  .nfc-landing *,
+  .nfc-landing *::before,
+  .nfc-landing *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}

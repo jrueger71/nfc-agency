@@ -1,147 +1,165 @@
-import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Fragment, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import Noticias from './Noticias'
+import './Landing.css'
 
-const GOLD = '#C9A84C'
-const NAVY2 = '#0f1a3a'
-
-function useCounter(target, duration = 2000, start = false) {
-  const [count, setCount] = useState(0)
-  useEffect(() => {
-    if (!start || !target) return
-    let startTime = null
-    const step = (ts) => {
-      if (!startTime) startTime = ts
-      const progress = Math.min((ts - startTime) / duration, 1)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      setCount(Math.floor(eased * target))
-      if (progress < 1) requestAnimationFrame(step)
-    }
-    requestAnimationFrame(step)
-  }, [target, start, duration])
-  return count
-}
-
-function useInView(threshold = 0.3) {
-  const ref = useRef(null)
-  const [inView, setInView] = useState(false)
-  useEffect(() => {
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setInView(true) }, { threshold })
-    if (ref.current) obs.observe(ref.current)
-    return () => obs.disconnect()
-  }, [threshold])
-  return [ref, inView]
-}
-
-function ParticleField() {
-  const canvasRef = useRef(null)
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    let animId
-    const particles = Array.from({ length: 55 }, () => ({
-      x: Math.random() * canvas.offsetWidth, y: Math.random() * canvas.offsetHeight,
-      r: Math.random() * 2 + 0.5, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4,
-      alpha: Math.random() * 0.5 + 0.1, gold: Math.random() > 0.6,
-    }))
-    const resize = () => { canvas.width = canvas.offsetWidth; canvas.height = canvas.offsetHeight }
-    resize()
-    window.addEventListener('resize', resize)
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
-      particles.forEach(p => {
-        p.x += p.vx; p.y += p.vy
-        if (p.x < 0) p.x = canvas.width; if (p.x > canvas.width) p.x = 0
-        if (p.y < 0) p.y = canvas.height; if (p.y > canvas.height) p.y = 0
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-        ctx.fillStyle = p.gold ? `rgba(201,168,76,${p.alpha})` : `rgba(255,255,255,${p.alpha * 0.5})`
-        ctx.fill()
-      })
-      for (let i = 0; i < particles.length; i++) for (let j = i + 1; j < particles.length; j++) {
-        const dx = particles[i].x - particles[j].x, dy = particles[i].y - particles[j].y
-        const dist = Math.sqrt(dx * dx + dy * dy)
-        if (dist < 100) {
-          ctx.beginPath(); ctx.moveTo(particles[i].x, particles[i].y); ctx.lineTo(particles[j].x, particles[j].y)
-          ctx.strokeStyle = `rgba(201,168,76,${0.07 * (1 - dist / 100)})`; ctx.lineWidth = 0.5; ctx.stroke()
-        }
-      }
-      animId = requestAnimationFrame(draw)
-    }
-    draw()
-    return () => { cancelAnimationFrame(animId); window.removeEventListener('resize', resize) }
-  }, [])
-  return <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-}
-
-function initials(name) {
-  if (!name) return '?'
-  const w = name.trim().split(' ')
-  return (w[0][0] + (w[1] ? w[1][0] : '')).toUpperCase()
-}
-
-// Muestra el club actual considerando préstamos/cesiones
-function clubDisplay(p) {
-  if (!p.club_name && !p.loan_club_name) return null
-  if (p.loan_club_name) {
-    const tipo = p.loan_tipo?.toLowerCase() || 'préstamo'
-    return {
-      principal: p.loan_club_name,
-      secundario: `${tipo} de ${p.loan_club_origen || p.club_name}`,
-    }
-  }
-  return { principal: p.club_name, secundario: null }
-}
-
-const POSITIONS = ['Todos', 'Portero', 'Defensa', 'Mediocampista', 'Delantero']
-
-const CLUBS = [
-  { name: 'Colo-Colo', abbr: 'CCO' }, { name: 'U. Católica', abbr: 'UCH' },
-  { name: 'U. Española', abbr: 'UES' }, { name: 'Cobresal', abbr: 'COB' },
-  { name: 'D. Concepción', abbr: 'DCO' }, { name: 'Everton', abbr: 'EVE' },
-  { name: 'Audax Italiano', abbr: 'AUD' }, { name: 'Magallanes', abbr: 'MAG' },
+// Selección editorial del hero y de las primeras tarjetas. Si uno de estos
+// jugadores deja de estar en la vista pública, se completa con el resto.
+const HERO_PLAYER_ID = '909831f4-d8c2-4816-a449-0a8389bc446a' // César Dutra
+const FEATURED_PLAYER_IDS = [
+  'd0d86a85-8cab-4dca-9867-3f024a369772', // Daniela Acevedo
+  '909831f4-d8c2-4816-a449-0a8389bc446a', // César Dutra
+  '2a425a41-9830-4c02-9b50-618a94bffae6', // Bastián Escobar
+  'c792591b-973b-41c8-b90b-d9ec06642fb4', // Grettel Suazo
 ]
 
 const TEAM = [
-  { name: 'Aldo Maldonado', role: 'Fundador · Agente FIFA', license: 'Licencia FIFA 202406-7288', bio: 'Agente FIFA certificado con amplia trayectoria en representación de futbolistas. Fundó Nueva Fútbol Chile SpA en 2023 con el objetivo de profesionalizar la representación del talento joven chileno.', initials: 'AM', color: '#1B2B5E', photo: 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/equipo_aldo.jpg' },
-  { name: 'Marcos González', role: 'Socio · Scout', license: 'Scouting & Desarrollo', bio: 'Especialista en detección y desarrollo de talento. Responsable de identificar promesas del fútbol masculino y femenino en todo Chile, construyendo el pipeline de jugadores de la agencia.', initials: 'MG', color: '#243580', photo: 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/equipo_marcos.jpg' },
-  { name: 'Jorge Rueger', role: 'Asesor', license: 'Gestión & Estrategia', bio: 'Asesor estratégico de la agencia. Apoya la gestión operacional, el desarrollo tecnológico y la planificación de largo plazo para consolidar a Nueva Fútbol Chile como referente regional.', initials: 'JR', color: '#7a6025', photo: 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/equipo_jorge.jpg' },
+  {
+    name: 'Aldo Maldonado',
+    role: 'Fundador · Agente FIFA',
+    license: 'Licencia FIFA 202406-7288',
+    bio: 'Agente FIFA certificado con amplia trayectoria en representación de futbolistas. Fundó Nueva Fútbol Chile SpA en 2023 con el objetivo de profesionalizar la representación del talento joven chileno.',
+    initials: 'AM',
+    color: '#1B2B5E',
+    photo: 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/equipo_aldo.jpg',
+  },
+  {
+    name: 'Marcos González',
+    role: 'Socio · Scout',
+    license: 'Scouting & Desarrollo',
+    bio: 'Especialista en detección y desarrollo de talento. Responsable de identificar promesas del fútbol masculino y femenino en todo Chile, construyendo el pipeline de jugadores de la agencia.',
+    initials: 'MG',
+    color: '#243580',
+    photo: 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/equipo_marcos.jpg',
+  },
+  {
+    name: 'Jorge Rueger',
+    role: 'Asesor',
+    license: 'Gestión & Estrategia',
+    bio: 'Asesor estratégico de la agencia. Apoya la gestión operacional, el desarrollo tecnológico y la planificación de largo plazo para consolidar a Nueva Fútbol Chile como referente regional.',
+    initials: 'JR',
+    color: '#7a6025',
+    photo: 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/equipo_jorge.jpg',
+  },
 ]
+
+const POSITION_FILTERS = ['Todos', 'Portero', 'Defensa', 'Mediocampista', 'Delantero']
+
+const NEWS_TYPES = {
+  noticia: { label: 'Noticia', color: '#60a5fa' },
+  cumpleanos: { label: 'Cumpleaños', color: '#f59e0b' },
+  contrato: { label: 'Contrato firmado', color: '#C9A84C' },
+  gol: { label: 'Primer gol', color: '#4ade80' },
+  premio: { label: 'Premio / Distinción', color: '#C9A84C' },
+  hito: { label: 'Hito destacado', color: '#a78bfa' },
+}
+
+const TICKER_ITEMS = [
+  { text: 'TALENTO CHILENO' },
+  { text: '→', arrow: true },
+  { text: 'PROYECCIÓN INTERNACIONAL', strong: true },
+  { text: '→', arrow: true },
+  { text: 'EL FUTURO SE REPRESENTA HOY' },
+  { text: '→', arrow: true },
+  { text: 'REPRESENTACIÓN' },
+  { text: '→', arrow: true },
+  { text: 'DESARROLLO' },
+  { text: '→', arrow: true },
+]
+
+function initials(name) {
+  if (!name) return '?'
+  const words = name.trim().split(/\s+/)
+  return (words[0][0] + (words[1] ? words[1][0] : '')).toUpperCase()
+}
+
+function clubDisplay(player) {
+  if (!player.club_name && !player.loan_club_name) return null
+  if (player.loan_club_name) {
+    const tipo = player.loan_tipo?.toLowerCase() || 'préstamo'
+    return {
+      principal: player.loan_club_name,
+      secundario: `${tipo} de ${player.loan_club_origen || player.club_name}`,
+    }
+  }
+  return { principal: player.club_name, secundario: null }
+}
+
+function normalizePosition(position) {
+  if (!position) return ''
+  const clean = position.trim()
+  return clean === 'Volante' ? 'Mediocampista' : clean
+}
+
+function formatCount(value) {
+  return String(Math.max(0, value)).padStart(2, '0')
+}
+
+function shortName(name) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean)
+  if (words.length <= 2) return words.join(' ')
+  if (words.length === 3) return `${words[0]} ${words[2]}`
+  return `${words[0]} ${words[words.length - 2]}`
+}
+
+function fmtDate(value) {
+  if (!value) return ''
+  const date = new Date(String(value).includes('T') ? value : `${value}T12:00:00`)
+  return date.toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function newsType(tipo) {
+  return NEWS_TYPES[tipo] || NEWS_TYPES.noticia
+}
+
+function sortForLanding(list) {
+  const rank = (id) => {
+    const index = FEATURED_PLAYER_IDS.indexOf(id)
+    return index === -1 ? FEATURED_PLAYER_IDS.length : index
+  }
+  return [...list].sort((a, b) => {
+    const byFeature = rank(a.id) - rank(b.id)
+    return byFeature || (a.name || '').localeCompare(b.name || '', 'es')
+  })
+}
+
+function TickerGroup() {
+  return (
+    <div className="nfc-ticker-group">
+      {TICKER_ITEMS.map((item, index) => (
+        <Fragment key={`${item.text}-${index}`}>
+          <span className={item.strong ? 'is-strong' : ''}>{item.text}</span>
+          <i aria-hidden="true" />
+        </Fragment>
+      ))}
+    </div>
+  )
+}
 
 export default function Landing() {
   const [players, setPlayers] = useState([])
+  const [noticias, setNoticias] = useState([])
   const [filter, setFilter] = useState('Todos')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [heroVisible, setHeroVisible] = useState(false)
-  const [statsRef, statsInView] = useInView(0.4)
   const [contactForm, setContactForm] = useState({ nombre: '', email: '', mensaje: '' })
   const [contactMsg, setContactMsg] = useState('')
-  const navigate = useNavigate()
-
-  const yearsOfExperience = Math.max(1, new Date().getFullYear() - 2023)
-  const countPlayers = useCounter(players.length, 1800, statsInView)
-  const countYears = useCounter(yearsOfExperience, 1600, statsInView)
-  const countContracts = useCounter(players.filter(p => p.club_contract_active).length, 1900, statsInView)
-
-  const [noticias, setNoticias] = useState([])
-
-  useEffect(() => {
-    const timer = setTimeout(() => setHeroVisible(true), 100)
-    return () => clearTimeout(timer)
-  }, [])
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setLoadError('')
-    // players_public_landing: vista publica curada (sin RUT, sin datos de contrato/contacto)
-    // ver CLAUDE.md — "Seguridad" (22-ago-2026, tarde)
     Promise.all([
-      supabase.from('players_public_landing').select('id,name,foto_url,position,club_name,club_contract_active,loan_club_name,loan_tipo,loan_club_origen').order('name'),
-      supabase.from('noticias').select('*,players(name,foto_url)').eq('visible', true).order('fecha', { ascending: false }).limit(6),
+      // players_public_landing: vista pública curada, sin RUT ni datos internos.
+      supabase.from('players_public_landing')
+        .select('id,name,foto_url,position,club_name,club_contract_active,loan_club_name,loan_tipo,loan_club_origen')
+        .order('name'),
+      supabase.from('noticias')
+        .select('*,players(name,foto_url)')
+        .eq('visible', true)
+        .order('fecha', { ascending: false })
+        .limit(6),
     ]).then(([playersResult, newsResult]) => {
       if (!active) return
       if (playersResult.error) {
@@ -157,7 +175,7 @@ export default function Landing() {
         setNoticias(newsResult.data || [])
       }
       setLoading(false)
-    }).catch(error => {
+    }).catch((error) => {
       if (!active) return
       console.error('Error de red al cargar la landing:', error.message)
       setPlayers([])
@@ -167,285 +185,389 @@ export default function Landing() {
     return () => { active = false }
   }, [reloadKey])
 
-  const filtered = filter === 'Todos' ? players : players.filter(p => p.position === filter)
-  const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
-  const handleContact = (e) => {
-    e.preventDefault()
+  // Permite enlaces profundos tipo /#plantel después de que cargan los datos.
+  useEffect(() => {
+    if (loading) return
+    const target = window.location.hash.slice(1)
+    if (!target) return
+    const timer = setTimeout(() => {
+      document.getElementById(target)?.scrollIntoView({ block: 'start' })
+    }, 80)
+    return () => clearTimeout(timer)
+  }, [loading, reloadKey])
+
+  const yearsOfExperience = Math.max(1, new Date().getFullYear() - 2023)
+  const activeContracts = players.filter(player => player.club_contract_active === true).length
+  const statsReady = !loading && !loadError
+  const sortedPlayers = sortForLanding(players)
+  const filteredPlayers = filter === 'Todos'
+    ? sortedPlayers
+    : sortedPlayers.filter(player => normalizePosition(player.position) === filter)
+  const heroPlayer = sortedPlayers.find(player => player.id === HERO_PLAYER_ID && player.foto_url)
+    || sortedPlayers.find(player => player.foto_url)
+    || null
+  const floatingPlayer = sortedPlayers.find(player => player.foto_url && player.id !== heroPlayer?.id) || null
+  const currentClubs = [...new Set(
+    players
+      .map(player => player.loan_club_name || player.club_name)
+      .filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b, 'es'))
+
+  const scrollToId = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const handleContact = (event) => {
+    event.preventDefault()
     const subject = encodeURIComponent(`Contacto web — ${contactForm.nombre.trim()}`)
     const body = encodeURIComponent(
       `Nombre: ${contactForm.nombre.trim()}\nCorreo: ${contactForm.email.trim()}\n\n${contactForm.mensaje.trim()}`
     )
-    // No hay un buzón conectado a este formulario: abrimos el cliente de
-    // correo del visitante en vez de simular un envío que nunca ocurrió.
+    // No hay buzón conectado: abrimos el cliente de correo del visitante en
+    // vez de simular un envío que nunca ocurrió.
     setContactMsg('Abrimos tu cliente de correo con el mensaje. Si no se abre, escríbenos directo al correo de abajo.')
     window.location.href = `mailto:aldo.maldonado@nuevafutbolspa.com?subject=${subject}&body=${body}`
   }
 
+  const featuredNews = noticias[0] || null
+  const sideNews = noticias.slice(1, 5)
+  const featuredNewsType = featuredNews ? newsType(featuredNews.tipo) : NEWS_TYPES.noticia
+
   return (
-    <div style={{ background: '#080e1f', minHeight: '100vh', overflowX: 'hidden' }}>
-
-      {/* HERO */}
-      <section style={{ position: 'relative', minHeight: '100vh', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
-        <ParticleField />
-        <div style={{ position: 'absolute', top: 0, right: 0, width: '55%', height: '100%', background: 'linear-gradient(135deg, transparent 0%, rgba(27,43,94,0.25) 100%)', clipPath: 'polygon(20% 0, 100% 0, 100% 100%, 0% 100%)' }} />
-        <div className="grid-2" style={{ maxWidth: 1100, margin: '0 auto', padding: '80px 24px 60px', gap: 40, alignItems: 'center', position: 'relative', zIndex: 1, width: '100%' }}>
-          <div style={{ transition: 'all 1s', opacity: heroVisible ? 1 : 0, transform: heroVisible ? 'translateY(0)' : 'translateY(30px)' }}>
-            <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: 4, color: GOLD, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ display: 'inline-block', width: 24, height: 1, background: GOLD }} />
-              AGENCIA DE REPRESENTACIÓN · DESDE 2023
-            </div>
-            <h1 style={{ fontFamily: 'Bebas Neue', fontSize: 'clamp(40px,6vw,70px)', color: '#fff', lineHeight: 0.95, letterSpacing: 2, marginBottom: 20 }}>
-              NUEVA<br /><span style={{ color: GOLD }}>FÚTBOL</span><br />CHILE SPA
+    <div className="nfc-landing">
+      <section className="nfc-hero" aria-labelledby="nfc-hero-title">
+        <div className={`nfc-hero-photo${heroPlayer?.foto_url ? '' : ' is-empty'}`}>
+          {heroPlayer?.foto_url && (
+            <img
+              src={heroPlayer.foto_url}
+              alt={heroPlayer.name}
+              onError={(event) => { event.currentTarget.style.display = 'none' }}
+            />
+          )}
+        </div>
+        <div className="nfc-wrap nfc-hero-inner">
+          <div className="nfc-hero-copy">
+            <div className="nfc-hero-tag"><span className="nfc-tag-box">NFC</span><span>AGENCIA DE REPRESENTACIÓN · CHILE</span></div>
+            <h1 id="nfc-hero-title" className="nfc-hero-title">
+              <span>NUEVA</span>
+              <span className="is-gold">FÚTBOL</span>
+              <span className="is-outline">CHILE</span>
             </h1>
-            <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', lineHeight: 1.8, maxWidth: 400, marginBottom: 32 }}>
-              Representamos y desarrollamos carreras de futbolistas profesionales en Chile y el mundo. Agente FIFA certificado.
+            <div className="nfc-hero-subline">
+              <i aria-hidden="true" /><span>Representación</span>
+              <i aria-hidden="true" /><span>Desarrollo</span>
+              <i aria-hidden="true" /><span>Proyección internacional</span>
+            </div>
+            <p className="nfc-hero-lede">
+              Representamos y desarrollamos carreras de futbolistas en Chile y el mundo. Talento, estrategia y acompañamiento profesional.
             </p>
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              <button onClick={() => scrollTo('plantel')} style={{ background: GOLD, color: NAVY2, border: 'none', borderRadius: 4, padding: '12px 28px', fontFamily: 'Bebas Neue', fontSize: 15, letterSpacing: 2, cursor: 'pointer' }}>VER JUGADORES</button>
-              <button onClick={() => scrollTo('contacto')} style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.2)', borderRadius: 4, padding: '12px 28px', fontFamily: 'Bebas Neue', fontSize: 15, letterSpacing: 2, cursor: 'pointer' }}>CONTACTO</button>
-            </div>
-            <div style={{ marginTop: 36, display: 'flex', alignItems: 'center', gap: 10, opacity: 0.4 }}>
-              <div style={{ width: 26, height: 26, borderRadius: '50%', border: `1px solid ${GOLD}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 8, fontFamily: 'Bebas Neue', color: GOLD }}>FIFA</div>
-              <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', letterSpacing: 1 }}>AGENTE LICENCIADO · ALDO MALDONADO REBOLLEDO</span>
+            <div className="nfc-hero-actions">
+              <a className="nfc-btn nfc-btn-gold" href="#plantel" onClick={(event) => { event.preventDefault(); scrollToId('plantel') }}>
+                VER JUGADORES <span className="arr">↗</span>
+              </a>
+              <a className="nfc-btn nfc-btn-line" href="#contacto" onClick={(event) => { event.preventDefault(); scrollToId('contacto') }}>
+                HABLEMOS
+              </a>
             </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, transition: 'all 1.2s', opacity: heroVisible ? 1 : 0, transitionDelay: '0.3s' }}>
-            {[
-              { n: loading || loadError ? '—' : players.length, l: 'Jugadores representados' },
-              { n: loading || loadError ? '—' : players.filter(p => p.club_contract_active).length, l: 'Con contrato activo' },
-              { n: yearsOfExperience, l: 'Años de trayectoria' },
-            ].map(s => (
-              <div key={s.l} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(201,168,76,0.15)', borderRadius: 8, padding: '20px 24px', display: 'flex', alignItems: 'center', gap: 20 }}>
-                <div style={{ fontFamily: 'Bebas Neue', fontSize: 42, color: GOLD, lineHeight: 1, minWidth: 70 }}>{s.n}</div>
-                <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>{s.l}</div>
-              </div>
-            ))}
+
+          <div className="nfc-scoreboard" aria-label="Cifras de la agencia">
+            <div className="nfc-score"><strong className="is-gold">{statsReady ? formatCount(players.length) : '—'}</strong><span>Jugadores representados</span></div>
+            <div className="nfc-score"><strong>{statsReady ? formatCount(activeContracts) : '—'}</strong><span>Con contrato activo</span></div>
+            <div className="nfc-score"><strong>{formatCount(yearsOfExperience)}</strong><span>Años de trayectoria</span></div>
           </div>
+
+          {floatingPlayer && (
+            <Link
+              className="nfc-floating"
+              to={`/jugador/${floatingPlayer.id}`}
+              aria-label={`Ver perfil de ${floatingPlayer.name}`}
+            >
+              <img
+                src={floatingPlayer.foto_url}
+                alt=""
+                onError={(event) => { event.currentTarget.style.display = 'none' }}
+              />
+              <span className="nfc-floating-name">{shortName(floatingPlayer.name)}</span>
+            </Link>
+          )}
+          <span className="nfc-hero-vertical" aria-hidden="true">Temporada 2026 · Talento chileno</span>
         </div>
       </section>
 
-      {/* STATS COUNTER */}
-      <section ref={statsRef} style={{ background: '#0a1025', borderTop: `1px solid rgba(201,168,76,0.12)`, borderBottom: `1px solid rgba(201,168,76,0.12)`, padding: '48px 24px' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 24, textAlign: 'center' }}>
-          {[
-            { n: countPlayers, s: '', l: 'JUGADORES' },
-            { n: countContracts, s: '', l: 'CON CONTRATO' },
-            { n: countYears, s: '', l: 'AÑOS DE TRAYECTORIA' },
-          ].map((s, i) => (
-            <div key={i}>
-              <div style={{ fontFamily: 'Bebas Neue', fontSize: 'clamp(34px,5vw,54px)', color: GOLD, lineHeight: 1 }}>{s.n}{s.s}</div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', letterSpacing: 2, marginTop: 6 }}>{s.l}</div>
-            </div>
-          ))}
+      <div className="nfc-gold-band" aria-hidden="true">
+        <div className="nfc-ticker-track">
+          <TickerGroup />
+          <TickerGroup />
         </div>
-      </section>
+      </div>
 
-      {/* PLANTEL */}
-      <section id="plantel" style={{ padding: '72px 24px', maxWidth: 1100, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 48 }}>
-          <div style={{ fontSize: 9, letterSpacing: 4, color: GOLD, marginBottom: 10 }}>NUESTROS REPRESENTADOS</div>
-          <h2 style={{ fontFamily: 'Bebas Neue', fontSize: 'clamp(30px,5vw,50px)', color: '#fff', letterSpacing: 2 }}>EL PLANTEL</h2>
-          <div style={{ width: 40, height: 2, background: GOLD, margin: '16px auto 0' }} />
-        </div>
-        <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 32, flexWrap: 'wrap' }}>
-          {POSITIONS.map(pos => (
-            <button key={pos} onClick={() => setFilter(pos)} style={{
-              padding: '6px 18px', fontSize: 11, fontWeight: 600, letterSpacing: .5,
-              borderRadius: 3, cursor: 'pointer', fontFamily: 'inherit', transition: 'all .15s',
-              background: filter === pos ? GOLD : 'transparent',
-              color: filter === pos ? NAVY2 : 'rgba(255,255,255,0.45)',
-              border: filter === pos ? `1px solid ${GOLD}` : '1px solid rgba(201,168,76,0.2)'
-            }}>{pos}</button>
-          ))}
-        </div>
-        {loadError ? (
-          <div style={{ textAlign: 'center', padding: 60 }}>
-            <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 14, marginBottom: 16 }}>{loadError}</div>
-            <button onClick={() => setReloadKey(k => k + 1)} className="btn-gold">REINTENTAR</button>
-          </div>
-        ) : loading ? (
-          <div style={{ textAlign: 'center', padding: 60, fontFamily: 'Bebas Neue', color: GOLD, letterSpacing: 3 }}>CARGANDO...</div>
-        ) : filtered.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 60, fontFamily: 'Bebas Neue', color: 'rgba(255,255,255,0.2)', letterSpacing: 3 }}>SIN JUGADORES EN ESTA CATEGORÍA</div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 14 }}>
-            {filtered.map((p) => {
-              const club = clubDisplay(p)
-              return (
-                <div key={p.id} role="link" tabIndex={0} aria-label={`Ver perfil de ${p.name}`}
-                  onClick={() => navigate(`/jugador/${p.id}`)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/jugador/${p.id}`) }
-                  }}
-                  style={{ background: '#0f1a3a', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column', cursor: 'pointer', transition: 'border-color .15s', outlineOffset: 2 }}
-                  onMouseEnter={e => e.currentTarget.style.borderColor = GOLD}
-                  onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'}>
-                  {/* Photo 3/4 */}
-                  <div style={{ aspectRatio: '3/4', background: '#1a2540', position: 'relative', overflow: 'hidden' }}>
-                    {p.foto_url ? (
-                      <img src={p.foto_url} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }}
-                        onError={e => e.target.style.display = 'none'} />
-                    ) : (
-                      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Bebas Neue', fontSize: 36, color: 'rgba(201,168,76,0.4)' }}>
-                        {initials(p.name)}
-                      </div>
-                    )}
-                    {/* Badge contrato */}
-                    <span style={{
-                      position: 'absolute', top: 8, left: 8,
-                      background: p.club_contract_active ? 'rgba(201,168,76,0.9)' : 'rgba(0,0,0,0.6)',
-                      color: p.club_contract_active ? '#0f1a3a' : 'rgba(255,255,255,0.5)',
-                      fontSize: 9, fontWeight: 700, padding: '3px 8px', borderRadius: 10, letterSpacing: .5,
-                    }}>
-                      {p.club_contract_active ? 'CONTRATO ACTIVO' : 'SIN CONTRATO'}
-                    </span>
-                    {/* Badge préstamo */}
-                    {p.loan_club_name && (
-                      <span style={{
-                        position: 'absolute', top: 8, right: 8,
-                        background: 'rgba(52,211,153,0.85)',
-                        color: '#0f1a3a',
-                        fontSize: 9, fontWeight: 700, padding: '3px 8px', borderRadius: 10, letterSpacing: .5,
-                      }}>
-                        {p.loan_tipo?.toUpperCase() || 'PRÉSTAMO'}
-                      </span>
-                    )}
-                  </div>
-                  {/* Info */}
-                  <div style={{ padding: '12px 14px' }}>
-                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: 3 }}>
-                      {p.position || '—'}
-                    </div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: '#ddd', lineHeight: 1.3 }}>
-                      {p.name}
-                    </div>
-                    {club && (
-                      <div style={{ marginTop: 4 }}>
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', fontWeight: 500 }}>
-                          {club.principal}
-                        </div>
-                        {club.secundario && (
-                          <div style={{ fontSize: 10, color: 'rgba(52,211,153,0.7)', marginTop: 2 }}>
-                            {club.secundario}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* CLUBES */}
-      <section style={{ background: '#060d1f', borderTop: '1px solid rgba(201,168,76,0.08)', padding: '56px 24px' }}>
-        <div style={{ maxWidth: 1000, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 36 }}>
-            <div style={{ fontSize: 9, letterSpacing: 4, color: GOLD, marginBottom: 8 }}>HEMOS COLOCADO JUGADORES EN</div>
-            <h2 style={{ fontFamily: 'Bebas Neue', fontSize: 30, color: '#fff', letterSpacing: 2 }}>CLUBES ASOCIADOS</h2>
-          </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {CLUBS.map(c => (
-              <div key={c.name} style={{ background: '#0f1a3a', border: '1px solid rgba(201,168,76,0.1)', borderRadius: 8, padding: '12px 18px', textAlign: 'center', minWidth: 95, transition: 'border-color .2s' }}
-                onMouseEnter={e => e.currentTarget.style.borderColor = GOLD}
-                onMouseLeave={e => e.currentTarget.style.borderColor = 'rgba(201,168,76,0.1)'}>
-                <div style={{ fontFamily: 'Bebas Neue', fontSize: 18, color: GOLD, letterSpacing: 1 }}>{c.abbr}</div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>{c.name}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* NOSOTROS */}
-      <section id="nosotros" style={{ padding: '80px 24px', maxWidth: 1100, margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: 56 }}>
-          <div style={{ fontSize: 9, letterSpacing: 4, color: GOLD, marginBottom: 10 }}>QUIÉNES SOMOS</div>
-          <h2 style={{ fontFamily: 'Bebas Neue', fontSize: 'clamp(28px,4vw,46px)', color: '#fff', letterSpacing: 2, marginBottom: 16 }}>EL EQUIPO</h2>
-          <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.45)', maxWidth: 600, margin: '0 auto', lineHeight: 1.8 }}>
-            Fundada en 2023, Nueva Fútbol Chile SpA nació con la misión de representar el talento joven chileno con estándares profesionales FIFA. Hoy acompañamos a jugadores en activo en primera división y exterior.
-          </p>
-          <div style={{ width: 40, height: 2, background: GOLD, margin: '24px auto 0' }} />
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px,1fr))', gap: 20 }}>
-          {TEAM.map(m => (
-            <div key={m.name} style={{ background: '#0f1a3a', border: '1px solid rgba(201,168,76,0.12)', borderRadius: 12, padding: '28px 24px', textAlign: 'center', transition: 'all .2s' }}
-              onMouseEnter={e => { e.currentTarget.style.borderColor = GOLD; e.currentTarget.style.transform = 'translateY(-3px)' }}
-              onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(201,168,76,0.12)'; e.currentTarget.style.transform = 'translateY(0)' }}>
-              <div style={{ width: 88, height: 88, borderRadius: '50%', background: m.color, border: `2px solid ${GOLD}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Bebas Neue', fontSize: 26, color: '#fff', margin: '0 auto 16px', overflow: 'hidden' }}>
-                {m.photo
-                  ? <img src={m.photo} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} onError={e => { e.target.style.display = 'none' }} />
-                  : m.initials
-                }
-              </div>
-              <div style={{ fontFamily: 'Bebas Neue', fontSize: 18, color: '#fff', letterSpacing: 1, marginBottom: 4 }}>{m.name}</div>
-              <div style={{ fontSize: 12, color: GOLD, fontWeight: 600, marginBottom: 4 }}>{m.role}</div>
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', letterSpacing: 1, marginBottom: 14 }}>{m.license}</div>
-              <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.45)', lineHeight: 1.7 }}>{m.bio}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* CONTACTO */}
-      <section id="contacto" style={{ background: '#060d1f', borderTop: '1px solid rgba(201,168,76,0.08)', padding: '80px 24px' }}>
-        <div style={{ maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-          <div style={{ fontSize: 9, letterSpacing: 4, color: GOLD, marginBottom: 12 }}>¿ERES JUGADOR O REPRESENTANTE?</div>
-          <h2 style={{ fontFamily: 'Bebas Neue', fontSize: 'clamp(26px,4vw,42px)', color: '#fff', letterSpacing: 2, marginBottom: 12 }}>CONVERSEMOS</h2>
-          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', marginBottom: 40, lineHeight: 1.7 }}>Representamos talento en todas las posiciones. Si crees que tienes lo que se necesita, escríbenos.</p>
-          <form onSubmit={handleContact} style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
-            <div className="grid-2" style={{ gap: 12 }}>
-              {[['NOMBRE', 'nombre', 'text', 'Tu nombre completo'], ['EMAIL', 'email', 'email', 'tu@email.com']].map(([lbl, key, type, ph]) => (
-                <div key={key}>
-                  <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', letterSpacing: 1, display: 'block', marginBottom: 4 }}>{lbl}</label>
-                  <input required type={type} value={contactForm[key]} onChange={e => setContactForm(f => ({ ...f, [key]: e.target.value }))} placeholder={ph}
-                    style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,76,0.2)', borderRadius: 5, padding: '10px 12px', fontSize: 14, color: '#fff', fontFamily: 'inherit', outline: 'none' }} />
-                </div>
-              ))}
-            </div>
+      <section id="plantel" className="nfc-roster" aria-labelledby="nfc-roster-title">
+        <div className="nfc-wrap">
+          <div className="nfc-section-head">
             <div>
-              <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', letterSpacing: 1, display: 'block', marginBottom: 4 }}>MENSAJE</label>
-              <textarea required value={contactForm.mensaje} onChange={e => setContactForm(f => ({ ...f, mensaje: e.target.value }))} placeholder="Cuéntanos sobre ti — posición, edad, club actual..."
-                style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(201,168,76,0.2)', borderRadius: 5, padding: '10px 12px', fontSize: 14, color: '#fff', fontFamily: 'inherit', outline: 'none', resize: 'vertical', minHeight: 100 }} />
+              <div className="nfc-kicker">Nuestros representados</div>
+              <h2 id="nfc-roster-title" className="nfc-h2">EL PLANTEL</h2>
             </div>
-            <button type="submit" style={{ background: GOLD, color: NAVY2, border: 'none', borderRadius: 4, padding: 13, fontFamily: 'Bebas Neue', fontSize: 16, letterSpacing: 2, cursor: 'pointer' }}>ENVIAR MENSAJE</button>
-            {contactMsg && <div style={{ fontSize: 13, color: GOLD, textAlign: 'center' }}>{contactMsg}</div>}
-          </form>
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginTop: 10, lineHeight: 1.6 }}>
-            El botón abre tu cliente de correo; este formulario no guarda ni envía datos por sí solo.
+            <div className="nfc-section-side">
+              <strong>{statsReady ? `${players.length} JUGADORES · ${activeContracts} CON CONTRATO ACTIVO` : 'CARGANDO EL PLANTEL'}</strong>
+              {statsReady && 'Actualizado con los datos públicos del plantel'}
+            </div>
           </div>
-          <div style={{ marginTop: 48, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 24 }}>
-            {[
-              { icon: '📍', title: 'Dirección', lines: ['Avda. Larraín 5682, Piso 13', 'La Reina, Santiago, Chile'] },
-              { icon: '✉', title: 'Correo', lines: ['aldo.maldonado@nuevafutbolspa.com'] },
-              { icon: '⚽', title: 'Licencia FIFA', lines: ['202406-7288'] },
-            ].map(c => (
-              <div key={c.title} style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 20, marginBottom: 6 }}>{c.icon}</div>
-                <div style={{ fontSize: 11, color: GOLD, fontWeight: 600, marginBottom: 4 }}>{c.title}</div>
-                {c.lines.map(l => <div key={l} style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', lineHeight: 1.6 }}>{l}</div>)}
-              </div>
+
+          <div className="nfc-filters" role="group" aria-label="Filtrar jugadores por posición">
+            {POSITION_FILTERS.map(position => (
+              <button
+                key={position}
+                type="button"
+                className={`nfc-filter${filter === position ? ' is-active' : ''}`}
+                aria-pressed={filter === position}
+                onClick={() => setFilter(position)}
+              >
+                {position}
+              </button>
             ))}
           </div>
+
+          {loadError ? (
+            <div className="nfc-state">
+              {loadError}
+              <br />
+              <button type="button" className="nfc-btn nfc-btn-gold" onClick={() => setReloadKey(key => key + 1)}>
+                REINTENTAR
+              </button>
+            </div>
+          ) : loading ? (
+            <div className="nfc-state nfc-state-loading">CARGANDO EL PLANTEL...</div>
+          ) : filteredPlayers.length === 0 ? (
+            <div className="nfc-state">No hay jugadores en esta categoría por ahora.</div>
+          ) : (
+            <div className="nfc-player-grid">
+              {filteredPlayers.map(player => {
+                const club = clubDisplay(player)
+                const loanLabel = player.loan_tipo || (player.loan_club_name ? 'Préstamo' : null)
+                const statusLabel = loanLabel || (player.club_contract_active ? 'Contrato activo' : 'Sin contrato activo')
+                const statusClass = loanLabel ? 'is-loan' : player.club_contract_active ? '' : 'is-off'
+                const playerIndex = sortedPlayers.findIndex(item => item.id === player.id) + 1
+                return (
+                  <Link
+                    key={player.id}
+                    className="nfc-player-card"
+                    to={`/jugador/${player.id}`}
+                    aria-label={`Ver perfil de ${player.name}`}
+                  >
+                    <div className="nfc-player-photo">
+                      <div className="nfc-player-fallback" aria-hidden="true">{initials(player.name)}</div>
+                      {player.foto_url && (
+                        <img
+                          src={player.foto_url}
+                          alt=""
+                          loading="lazy"
+                          onError={(event) => { event.currentTarget.style.display = 'none' }}
+                        />
+                      )}
+                    </div>
+                    <span className={`nfc-player-badge${statusClass ? ` ${statusClass}` : ''}`}>{statusLabel}</span>
+                    <span className="nfc-player-no">{formatCount(playerIndex)}</span>
+                    <div className="nfc-player-info">
+                      <div className="nfc-player-pos">{player.position || 'Jugador'}</div>
+                      <h3 className="nfc-player-name">{player.name}</h3>
+                      <p className="nfc-player-club">{club?.principal || 'Sin club informado'}</p>
+                      {club?.secundario && <span className="nfc-player-loan">{club.secundario}</span>}
+                      <div className="nfc-player-more">Ver perfil <b>↗</b></div>
+                    </div>
+                  </Link>
+                )
+              })}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* NOTICIAS */}
-      {noticias.length > 0 && (
-        <Noticias publicView={true} />
+      {currentClubs.length > 0 && (
+        <section className="nfc-clubs" aria-label="Dónde juegan hoy los jugadores representados">
+          <div className="nfc-wrap nfc-clubs-inner">
+            <div className="nfc-clubs-label">DÓNDE JUEGAN HOY</div>
+            <div className="nfc-club-list">
+              {currentClubs.map(club => <span key={club} className="nfc-club-chip">{club}</span>)}
+            </div>
+          </div>
+        </section>
       )}
 
-      {/* FOOTER */}
-      <footer style={{ background: '#030810', borderTop: '1px solid rgba(201,168,76,0.08)', padding: '24px', textAlign: 'center' }}>
-        <div style={{ fontFamily: 'Bebas Neue', fontSize: 14, color: GOLD, letterSpacing: 2, marginBottom: 6 }}>NUEVA FÚTBOL CHILE SPA</div>
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', marginBottom: 4 }}>Agencia de Representación Deportiva · Agente FIFA Licencia 202406-7288</div>
-        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)' }}>Avda. Larraín 5682, Piso 13 · La Reina, Santiago · aldo.maldonado@nuevafutbolspa.com</div>
-        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.1)', marginTop: 12 }}>© 2026 Nueva Fútbol Chile SpA · Todos los derechos reservados</div>
-      </footer>
+      <section id="nosotros" className="nfc-team" aria-labelledby="nfc-team-title">
+        <div className="nfc-wrap">
+          <div className="nfc-team-head">
+            <div>
+              <div className="nfc-kicker">Quiénes somos</div>
+              <h2 id="nfc-team-title" className="nfc-h2">EL EQUIPO</h2>
+            </div>
+            <p className="nfc-team-intro">
+              Fundada en 2023, Nueva Fútbol Chile SpA nació con la misión de representar el talento joven chileno con estándares profesionales. Hoy acompañamos a futbolistas en distintas categorías del fútbol chileno.
+            </p>
+          </div>
+          <div className="nfc-team-grid">
+            {TEAM.map(member => (
+              <article key={member.name} className="nfc-team-card">
+                <div className="nfc-team-photo">
+                  <div className="nfc-team-fallback" aria-hidden="true" style={{ background: member.color }}>{member.initials}</div>
+                  {member.photo && (
+                    <img
+                      src={member.photo}
+                      alt={member.name}
+                      loading="lazy"
+                      onError={(event) => { event.currentTarget.style.display = 'none' }}
+                    />
+                  )}
+                </div>
+                <div className="nfc-team-info">
+                  <h3 className="nfc-team-name">{member.name}</h3>
+                  <div className="nfc-team-role">{member.role}</div>
+                  <div className="nfc-team-license">{member.license}</div>
+                  <p className="nfc-team-bio">{member.bio}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      <style>{`@media(max-width:640px){section>div[style*="grid-template-columns: 1fr 1fr"]{grid-template-columns:1fr!important}}`}</style>
+      <section id="noticias" className="nfc-news" aria-labelledby="nfc-news-title">
+        <div className="nfc-wrap">
+          <div className="nfc-section-head">
+            <div>
+              <div className="nfc-kicker">Últimas novedades</div>
+              <h2 id="nfc-news-title" className="nfc-h2">NOTICIAS & HITOS</h2>
+            </div>
+            <div className="nfc-section-side">Historias que se juegan<br />fuera de la cancha</div>
+          </div>
+
+          {!featuredNews ? (
+            <div className="nfc-news-empty">Pronto publicaremos novedades del equipo y sus jugadores.</div>
+          ) : (
+            <div className={`nfc-news-layout${sideNews.length === 0 ? ' is-single' : ''}`}>
+              <article className="nfc-news-feature">
+                <div className="nfc-news-feature-media">
+                  {featuredNews.imagen_url && (
+                    <img src={featuredNews.imagen_url} alt={featuredNews.titulo} loading="lazy" />
+                  )}
+                </div>
+                <div className="nfc-news-feature-body">
+                  <div className="nfc-news-meta">
+                    <span className="nfc-news-badge" style={{ color: featuredNewsType.color, borderColor: `${featuredNewsType.color}88`, backgroundColor: `${featuredNewsType.color}1a` }}>
+                      {featuredNewsType.label}
+                    </span>
+                    <span className="nfc-news-date">{fmtDate(featuredNews.fecha)}</span>
+                  </div>
+                  <h3 className="nfc-news-title">{featuredNews.titulo}</h3>
+                  {featuredNews.contenido && <p className="nfc-news-excerpt">{featuredNews.contenido}</p>}
+                </div>
+              </article>
+              {sideNews.length > 0 && (
+                <div className="nfc-news-side">
+                  {sideNews.map(item => {
+                    const type = newsType(item.tipo)
+                    return (
+                      <article key={item.id} className="nfc-news-item">
+                        <div className="nfc-news-item-media">
+                          {item.imagen_url && <img src={item.imagen_url} alt="" loading="lazy" />}
+                        </div>
+                        <div className="nfc-news-item-body">
+                          <div className="nfc-news-meta">
+                            <span className="nfc-news-badge" style={{ color: type.color, borderColor: `${type.color}88`, backgroundColor: `${type.color}1a` }}>
+                              {type.label}
+                            </span>
+                          </div>
+                          <h3 className="nfc-news-item-title">{item.titulo}</h3>
+                          <div className="nfc-news-date" style={{ marginTop: 8 }}>{fmtDate(item.fecha)}</div>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section id="contacto" className="nfc-contact" aria-labelledby="nfc-contact-title">
+        <div className="nfc-wrap nfc-contact-grid">
+          <div className="nfc-contact-copy">
+            <div className="nfc-kicker">¿Eres jugador o representante?</div>
+            <h2 id="nfc-contact-title" className="nfc-h2">ESCRÍBENOS.</h2>
+            <p>Cuéntanos dónde estás y qué buscas. El siguiente capítulo también se juega en equipo.</p>
+            <div className="nfc-contact-details">
+              <div className="nfc-contact-detail"><b>Dirección</b> Avda. Larraín 5682, Piso 13, La Reina, Santiago.</div>
+              <div className="nfc-contact-detail"><b>Correo</b> aldo.maldonado@nuevafutbolspa.com</div>
+              <div className="nfc-contact-detail"><b>Licencia FIFA</b> 202406-7288</div>
+            </div>
+          </div>
+          <form className="nfc-contact-form" onSubmit={handleContact} aria-label="Formulario de contacto">
+            <div className="nfc-form-title">CUÉNTANOS DE TI</div>
+            <div className="nfc-form-row">
+              <div className="nfc-field">
+                <label htmlFor="nfc-contact-nombre">NOMBRE</label>
+                <input
+                  id="nfc-contact-nombre"
+                  required
+                  type="text"
+                  placeholder="Tu nombre completo"
+                  value={contactForm.nombre}
+                  onChange={(event) => setContactForm(form => ({ ...form, nombre: event.target.value }))}
+                />
+              </div>
+              <div className="nfc-field">
+                <label htmlFor="nfc-contact-email">EMAIL</label>
+                <input
+                  id="nfc-contact-email"
+                  required
+                  type="email"
+                  placeholder="tu@email.com"
+                  value={contactForm.email}
+                  onChange={(event) => setContactForm(form => ({ ...form, email: event.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="nfc-field">
+              <label htmlFor="nfc-contact-mensaje">MENSAJE</label>
+              <textarea
+                id="nfc-contact-mensaje"
+                required
+                placeholder="Cuéntanos sobre ti — posición, edad, club actual..."
+                value={contactForm.mensaje}
+                onChange={(event) => setContactForm(form => ({ ...form, mensaje: event.target.value }))}
+              />
+            </div>
+            <button type="submit" className="nfc-form-submit">ENVIAR MENSAJE</button>
+            {contactMsg && <div className="nfc-form-msg" role="status">{contactMsg}</div>}
+            <div className="nfc-form-note">El botón abre tu cliente de correo; este formulario no guarda ni envía datos por sí solo.</div>
+          </form>
+        </div>
+      </section>
+
+      <section className="nfc-closing" aria-labelledby="nfc-closing-title">
+        <div className="nfc-wrap nfc-closing-inner">
+          <div>
+            <div className="nfc-closing-kicker">¿Eres jugador o representante?</div>
+            <h2 id="nfc-closing-title">CONVERSEMOS.</h2>
+            <p>El siguiente capítulo también se juega en equipo.</p>
+          </div>
+          <a className="nfc-closing-cta" href="mailto:aldo.maldonado@nuevafutbolspa.com" aria-label="Escribir a Nueva Fútbol Chile">
+            <span>Escríbenos</span><b aria-hidden="true">↗</b>
+          </a>
+        </div>
+      </section>
+
+      <footer className="nfc-footer">
+        <div className="nfc-wrap nfc-footer-inner">
+          <div className="nfc-footer-brand">
+            <img src="/logo-nfc-light.png" alt="Nueva Fútbol Chile" />
+            <p>Agente FIFA Licencia 202406-7288<br />Avda. Larraín 5682 · La Reina · Santiago</p>
+          </div>
+          <p>Nueva Fútbol Chile SpA · Todos los derechos reservados</p>
+        </div>
+      </footer>
     </div>
   )
 }

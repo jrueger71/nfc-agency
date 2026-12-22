@@ -3,8 +3,14 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../App'
 import { canAccess } from '../lib/access'
+import './Navbar.css'
 
-const LOGO_URL = 'https://qgjdphqmwgrkwfbxbyhc.supabase.co/storage/v1/object/public/player-media/logo_nfc_transparent.png'
+const LOGO_URL = '/logo-nfc-light.png'
+const LANDING_LINKS = [
+  { id: 'plantel', label: 'Plantel' },
+  { id: 'nosotros', label: 'La agencia' },
+  { id: 'noticias', label: 'Noticias' },
+]
 
 export default function Navbar() {
   const navigate = useNavigate()
@@ -28,6 +34,74 @@ export default function Navbar() {
   ]
 
   const go = (path) => { navigate(path); setMenuOpen(false) }
+  const isLanding = location.pathname === '/'
+  const scrollToLanding = (id) => {
+    setMenuOpen(false)
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  if (isLanding) {
+    return (
+      <>
+        <nav className="nfc-landing-nav" aria-label="Navegación principal">
+          <div className="nfc-landing-nav-wrap">
+            <button
+              type="button"
+              className="nfc-landing-brand"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label="Nueva Fútbol Chile, ir al inicio"
+            >
+              <img src={LOGO_URL} alt="Nueva Fútbol Chile" />
+            </button>
+            <div className="nfc-landing-links">
+              {LANDING_LINKS.map(item => (
+                <button key={item.id} type="button" onClick={() => scrollToLanding(item.id)}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="nfc-landing-actions">
+              {session ? (
+                <>
+                  <button type="button" className="nfc-landing-private" onClick={() => go('/dashboard')}>Ir al panel</button>
+                  <button type="button" className="nfc-landing-private" onClick={logout}>Salir</button>
+                </>
+              ) : (
+                <button type="button" className="nfc-landing-private" onClick={() => go('/login')}>Área privada</button>
+              )}
+              <button type="button" className="nfc-landing-contact" onClick={() => scrollToLanding('contacto')}>Contacto</button>
+              <button
+                type="button"
+                className="nfc-landing-burger"
+                onClick={() => setMenuOpen(open => !open)}
+                aria-expanded={menuOpen}
+                aria-controls="nfc-landing-mobile-menu"
+                aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+              >
+                {menuOpen ? '✕' : '☰'}
+              </button>
+            </div>
+          </div>
+        </nav>
+        {menuOpen && (
+          <div id="nfc-landing-mobile-menu" className="nfc-landing-mobile-menu">
+            {LANDING_LINKS.map(item => (
+              <button key={item.id} type="button" onClick={() => scrollToLanding(item.id)}>{item.label}</button>
+            ))}
+            {session ? (
+              <>
+                <button type="button" onClick={() => go('/dashboard')}>Ir al panel</button>
+                <button type="button" onClick={logout}>Salir</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => go('/login')}>Área privada</button>
+            )}
+            <button type="button" onClick={() => scrollToLanding('contacto')}>Contacto</button>
+          </div>
+        )}
+      </>
+    )
+  }
 
   return (
     <>
