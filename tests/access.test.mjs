@@ -18,6 +18,9 @@ test('normalizeRole acepta solo los roles conocidos y nunca inventa uno', () => 
 test('canAccess mantiene la matriz de rutas actual', () => {
   assert.equal(canAccess('admin', 'usuarios'), true)
   assert.equal(canAccess('agente', 'usuarios'), false)
+  assert.equal(canAccess('admin', 'home'), true)
+  assert.equal(canAccess('agente', 'home'), true)
+  assert.equal(canAccess('socio', 'home'), false)
   assert.equal(canAccess('agente', 'jugadores'), true)
   assert.equal(canAccess('agente', 'portafolio'), true)
   assert.equal(canAccess('socio', 'portafolio'), false)

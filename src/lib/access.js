@@ -12,6 +12,7 @@ export const VALID_ROLES = Object.freeze([
 
 export const ROUTE_ROLES = Object.freeze({
   dashboard: VALID_ROLES,
+  home: ['admin', 'agente'],
   finanzas: ['admin', 'agente', 'digitador'],
   jugadores: ['admin', 'agente'],
   portafolio: ['admin', 'agente'],

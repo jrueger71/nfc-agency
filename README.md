@@ -106,3 +106,6 @@ con identidad visual, reglas de privacidad, dirección creativa y checklist de
 verificación para rediseñar la landing pública. Se activa pidiendo el rediseño
 de la landing con ese skill; requiere el plugin de skills del filesystem
 habilitado en el perfil de DeepSeek Harness.
+
+El editor visual del home público está en `/admin/home` y se documenta en
+[`docs/EDITOR_HOME.md`](docs/EDITOR_HOME.md).

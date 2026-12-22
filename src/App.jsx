@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { supabase } from './lib/supabase'
 import Navbar from './components/Navbar'
 import Landing from './pages/Landing'
+import LandingAdmin from './pages/LandingAdmin'
 import PlayerDetail from './pages/PlayerDetail'
 import Login from './pages/Login'
 import ActualizarPassword from './pages/ActualizarPassword'
@@ -117,6 +118,7 @@ export default function App() {
         <Route path="/login" element={session ? <Navigate to="/dashboard" /> : <Login />} />
         <Route path="/actualizar-password" element={<ActualizarPassword />} />
         <Route path="/dashboard" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.dashboard}><Dashboard /></ProtectedRoute>} />
+        <Route path="/admin/home" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.home}><LandingAdmin /></ProtectedRoute>} />
         <Route path="/finanzas" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.finanzas}><Finanzas /></ProtectedRoute>} />
         <Route path="/admin/jugadores" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.jugadores}><PlayersAdmin /></ProtectedRoute>} />
         <Route path="/admin/portafolio" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.portafolio}><Portafolio /></ProtectedRoute>} />

@@ -24,6 +24,7 @@ export default function Navbar() {
   const navItems = [
     { label: 'Jugadores',    path: '/',                show: true },
     { label: 'Dashboard',   path: '/dashboard',       show: !!session && roleReady && canAccess(userRole, 'dashboard') },
+    { label: 'Home',        path: '/admin/home',     show: !!session && roleReady && canAccess(userRole, 'home') },
     { label: 'Finanzas',    path: '/finanzas',        show: !!session && roleReady && canAccess(userRole, 'finanzas') },
     { label: 'Plantel Admin', path: '/admin/jugadores', show: !!session && roleReady && canAccess(userRole, 'jugadores') },
     { label: 'Portafolio',   path: '/admin/portafolio', show: !!session && roleReady && canAccess(userRole, 'portafolio') },

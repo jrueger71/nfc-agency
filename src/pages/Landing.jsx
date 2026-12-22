@@ -1,17 +1,12 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import {
+  DEFAULT_LANDING_FEATURED_PLAYER_IDS,
+  DEFAULT_LANDING_FLOATING_PLAYER_ID,
+  DEFAULT_LANDING_HERO_PLAYER_ID,
+} from '../lib/landingLayout'
 import './Landing.css'
-
-// Selección editorial del hero y de las primeras tarjetas. Si uno de estos
-// jugadores deja de estar en la vista pública, se completa con el resto.
-const HERO_PLAYER_ID = '909831f4-d8c2-4816-a449-0a8389bc446a' // César Dutra
-const FEATURED_PLAYER_IDS = [
-  'd0d86a85-8cab-4dca-9867-3f024a369772', // Daniela Acevedo
-  '909831f4-d8c2-4816-a449-0a8389bc446a', // César Dutra
-  '2a425a41-9830-4c02-9b50-618a94bffae6', // Bastián Escobar
-  'c792591b-973b-41c8-b90b-d9ec06642fb4', // Grettel Suazo
-]
 
 const TEAM = [
   {
@@ -112,10 +107,10 @@ function newsType(tipo) {
   return NEWS_TYPES[tipo] || NEWS_TYPES.noticia
 }
 
-function sortForLanding(list) {
+function sortForLanding(list, featuredIds) {
   const rank = (id) => {
-    const index = FEATURED_PLAYER_IDS.indexOf(id)
-    return index === -1 ? FEATURED_PLAYER_IDS.length : index
+    const index = featuredIds.indexOf(id)
+    return index === -1 ? featuredIds.length : index
   }
   return [...list].sort((a, b) => {
     const byFeature = rank(a.id) - rank(b.id)
@@ -139,6 +134,7 @@ function TickerGroup() {
 export default function Landing() {
   const [players, setPlayers] = useState([])
   const [noticias, setNoticias] = useState([])
+  const [landingSettings, setLandingSettings] = useState(null)
   const [filter, setFilter] = useState('Todos')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -160,7 +156,13 @@ export default function Landing() {
         .eq('visible', true)
         .order('fecha', { ascending: false })
         .limit(6),
-    ]).then(([playersResult, newsResult]) => {
+      // Configuración editable desde /admin/home. Si la migración aún no está
+      // aplicada, se usa la selección por defecto sin romper la landing.
+      supabase.from('landing_settings')
+        .select('hero_player_id,floating_player_id,featured_player_ids')
+        .eq('id', 1)
+        .maybeSingle(),
+    ]).then(([playersResult, newsResult, settingsResult]) => {
       if (!active) return
       if (playersResult.error) {
         console.error('No se pudo cargar el plantel público:', playersResult.error.message)
@@ -174,6 +176,7 @@ export default function Landing() {
       } else {
         setNoticias(newsResult.data || [])
       }
+      setLandingSettings(settingsResult.error ? null : (settingsResult.data || null))
       setLoading(false)
     }).catch((error) => {
       if (!active) return
@@ -199,14 +202,21 @@ export default function Landing() {
   const yearsOfExperience = Math.max(1, new Date().getFullYear() - 2023)
   const activeContracts = players.filter(player => player.club_contract_active === true).length
   const statsReady = !loading && !loadError
-  const sortedPlayers = sortForLanding(players)
+  const featuredIds = landingSettings
+    ? (landingSettings.featured_player_ids || [])
+    : DEFAULT_LANDING_FEATURED_PLAYER_IDS
+  const heroId = landingSettings?.hero_player_id || DEFAULT_LANDING_HERO_PLAYER_ID
+  const floatingId = landingSettings?.floating_player_id || DEFAULT_LANDING_FLOATING_PLAYER_ID
+  const sortedPlayers = sortForLanding(players, featuredIds)
   const filteredPlayers = filter === 'Todos'
     ? sortedPlayers
     : sortedPlayers.filter(player => normalizePosition(player.position) === filter)
-  const heroPlayer = sortedPlayers.find(player => player.id === HERO_PLAYER_ID && player.foto_url)
+  const heroPlayer = sortedPlayers.find(player => player.id === heroId && player.foto_url)
     || sortedPlayers.find(player => player.foto_url)
     || null
-  const floatingPlayer = sortedPlayers.find(player => player.foto_url && player.id !== heroPlayer?.id) || null
+  const floatingPlayer = sortedPlayers.find(player => player.id === floatingId && player.foto_url && player.id !== heroPlayer?.id)
+    || sortedPlayers.find(player => player.foto_url && player.id !== heroPlayer?.id)
+    || null
   const currentClubs = [...new Set(
     players
       .map(player => player.loan_club_name || player.club_name)
