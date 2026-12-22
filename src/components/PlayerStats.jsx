@@ -64,6 +64,7 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
   const publicMode = publicFields !== null
   const allowedFields = normalizePublicStatFields(publicFields)
   const [stats, setStats] = useState([])
+  const [competitionStats, setCompetitionStats] = useState([])
   const [clauses, setClauses] = useState([])
   const [competitions, setCompetitions] = useState([]) // desde Supabase
   const [loading, setLoading] = useState(true)
@@ -108,7 +109,7 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
     // El perfil público usa la vista curada (solo campos habilitados y sin
     // notas/tarjetas/fuente). El modo interno conserva la tabla completa.
     const statsTable = publicMode ? 'player_stats_public' : 'player_stats'
-    const [statsResult, clauseResult, compResult] = await Promise.all([
+    const [statsResult, clauseResult, compResult, competitionStatsResult] = await Promise.all([
       supabase.from(statsTable).select('*').eq('player_id', player.id).order(publicMode ? 'temporada' : 'fecha', { ascending: false }),
       publicMode
         ? Promise.resolve({ data: [] })
@@ -116,6 +117,13 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
       publicMode
         ? Promise.resolve({ data: [] })
         : supabase.from('competitions').select('*').eq('activa', true).order('año', { ascending: false }).order('nombre'),
+      publicMode
+        ? Promise.resolve({ data: [] })
+        : supabase.from('player_competition_stats')
+            .select('*')
+            .eq('player_id', player.id)
+            .order('temporada', { ascending: false })
+            .order('competencia'),
     ])
     let visibleStats = statsResult.data
     if (publicMode && statsResult.error) {
@@ -131,7 +139,11 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
       visibleStats = fallback.data
     }
     const comp = compResult.data
+    if (!publicMode && competitionStatsResult.error) {
+      console.warn('No se pudo leer el resumen por competencia:', competitionStatsResult.error.message)
+    }
     setStats(visibleStats || [])
+    setCompetitionStats(competitionStatsResult.data || [])
     setClauses(clauseResult.data || [])
     setCompetitions(comp || [])
     // Pre-seleccionar primera competencia disponible si no hay una seleccionada
@@ -327,7 +339,10 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
   // Competencias únicas presentes en los stats del jugador (para filtros)
   const competenciasEnStats = ['Todas', ...new Set(stats.map(s => s.competencia).filter(Boolean))]
 
-  const temporadas = [...new Set(stats.map(s => s.temporada))].sort((a, b) => b.localeCompare(a))
+  const temporadas = [...new Set([
+    ...stats.map(s => s.temporada),
+    ...competitionStats.map(s => s.temporada),
+  ])].sort((a, b) => b.localeCompare(a))
   if (!temporadas.includes(TEMPORADA_ACTUAL)) temporadas.unshift(TEMPORADA_ACTUAL)
 
   const statsFiltradas = stats.filter(s => {
@@ -346,6 +361,27 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
     amarillas: statsFiltradas.filter(s => s.tarjeta_amarilla).length,
     rojas: statsFiltradas.filter(s => s.tarjeta_roja).length,
   }
+
+  const competenciaStatsFiltradas = competitionStats
+    .filter(row => !filterTemporada || row.temporada === filterTemporada)
+    .slice()
+    .sort((a, b) => Number(b.partidos || 0) - Number(a.partidos || 0))
+  const competenciaTotales = {
+    partidos: competenciaStatsFiltradas.reduce((sum, row) => sum + (Number(row.partidos) || 0), 0),
+    goles: competenciaStatsFiltradas.reduce((sum, row) => sum + (Number(row.goles) || 0), 0),
+    asistencias: competenciaStatsFiltradas.reduce((sum, row) => sum + (Number(row.asistencias) || 0), 0),
+    minutos: competenciaStatsFiltradas.reduce((sum, row) => sum + (Number(row.minutos) || 0), 0),
+    amarillas: competenciaStatsFiltradas.reduce((sum, row) => sum + (Number(row.tarjetas_amarillas) || 0), 0),
+    rojas: competenciaStatsFiltradas.reduce((sum, row) => sum + (Number(row.tarjetas_rojas) || 0), 0),
+  }
+  const ultimaActualizacion = competenciaStatsFiltradas
+    .map(row => row.fecha_actualizacion)
+    .filter(Boolean)
+    .sort()
+    .pop()
+  const minutosPorGolResumen = competenciaTotales.goles
+    ? Math.round(competenciaTotales.minutos / competenciaTotales.goles)
+    : null
 
   if (publicMode) {
     const visibles = PUBLIC_STAT_OPTIONS.filter(field => allowedFields.includes(field.key))
@@ -421,7 +457,7 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 6 }}>
           <button style={TAB(tab === 'stats')} onClick={() => setTab('stats')}>
-            📊 Estadísticas ({stats.length})
+            📊 Partidos ({stats.length})
           </button>
           <button style={TAB(tab === 'clausulas')} onClick={() => setTab('clausulas')}>
             📋 Cláusulas ({clauses.length})
@@ -581,6 +617,83 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
               </button>
             ))}
           </div>
+
+          {competenciaStatsFiltradas.length > 0 && (
+            <div style={{
+              marginBottom: 18,
+              padding: '14px 16px',
+              border: '1px solid rgba(201,168,76,0.24)',
+              borderRadius: 8,
+              background: 'rgba(201,168,76,0.055)',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap', marginBottom: 11 }}>
+                <div>
+                  <div style={{ fontSize: 10, color: GOLD, fontWeight: 700, letterSpacing: 1.4 }}>
+                    RESUMEN POR COMPETENCIA · TRANSFERMARKT
+                  </div>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 4 }}>
+                    {filterTemporada ? `Temporada ${filterTemporada}` : 'Todas las temporadas'} · {competenciaStatsFiltradas.length} competencia(s)
+                  </div>
+                </div>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', textAlign: 'right' }}>
+                  Fuente: Transfermarkt{ultimaActualizacion ? ` · actualizado ${fmtDate(ultimaActualizacion)}` : ''}
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(72px, 1fr))', gap: 7, marginBottom: 12 }}>
+                {[
+                  { l: 'PARTIDOS', v: competenciaTotales.partidos, c: '#fff' },
+                  { l: 'GOLES', v: competenciaTotales.goles, c: '#4ade80' },
+                  { l: 'ASISTENCIAS', v: competenciaTotales.asistencias, c: '#60a5fa' },
+                  { l: 'MINUTOS', v: competenciaTotales.minutos, c: GOLD },
+                  { l: 'AMARILLAS', v: competenciaTotales.amarillas, c: '#fbbf24' },
+                  { l: 'ROJAS', v: competenciaTotales.rojas, c: '#f87171' },
+                  { l: 'MIN/GOL', v: minutosPorGolResumen ?? '—', c: 'rgba(255,255,255,0.6)' },
+                ].map(s => (
+                  <div key={s.l} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 6, padding: '9px 6px', textAlign: 'center' }}>
+                    <div style={{ fontFamily: 'Bebas Neue', fontSize: 22, color: s.c, lineHeight: 1 }}>{s.v}</div>
+                    <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', letterSpacing: 0.8, marginTop: 3 }}>{s.l}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      {!filterTemporada && <th>Temporada</th>}
+                      <th>Competencia</th><th>PJ</th><th>G</th><th>A</th><th>Min</th><th>Amar.</th><th>Rojas</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {competenciaStatsFiltradas.map(row => {
+                      const { bg, color } = compColor(row.competencia)
+                      return (
+                        <tr key={row.id}>
+                          {!filterTemporada && <td style={{ whiteSpace: 'nowrap' }}>{row.temporada}</td>}
+                          <td>
+                            <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, fontWeight: 600, background: bg, color }}>
+                              {row.competencia}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: 'center', color: '#fff', fontWeight: 600 }}>{row.partidos ?? '—'}</td>
+                          <td style={{ textAlign: 'center', color: '#4ade80' }}>{row.goles ?? '—'}</td>
+                          <td style={{ textAlign: 'center', color: '#60a5fa' }}>{row.asistencias ?? '—'}</td>
+                          <td style={{ textAlign: 'center', color: GOLD }}>{row.minutos == null ? '—' : `${Number(row.minutos).toLocaleString('es-CL')}'`}</td>
+                          <td style={{ textAlign: 'center', color: '#fbbf24' }}>{row.tarjetas_amarillas ?? '—'}</td>
+                          <td style={{ textAlign: 'center', color: '#f87171' }}>{row.tarjetas_rojas ?? '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {competenciaStatsFiltradas.length > 0 && (
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', fontWeight: 600, letterSpacing: 1.2, margin: '0 0 8px' }}>
+              DETALLE PARTIDO A PARTIDO · REGISTRO MANUAL ({statsFiltradas.length})
+            </div>
+          )}
 
           {/* Totales */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 8, marginBottom: 14 }}>
