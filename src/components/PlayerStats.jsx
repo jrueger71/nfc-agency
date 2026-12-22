@@ -691,7 +691,7 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
 
           {competenciaStatsFiltradas.length > 0 && (
             <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', fontWeight: 600, letterSpacing: 1.2, margin: '0 0 8px' }}>
-              DETALLE PARTIDO A PARTIDO · REGISTRO MANUAL ({statsFiltradas.length})
+              DETALLE PARTIDO A PARTIDO ({statsFiltradas.length})
             </div>
           )}
 
@@ -754,10 +754,10 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
                         </td>
                         <td>
                           <span style={{ fontSize: 9, padding: '2px 5px', borderRadius: 3,
-                            background: s.fuente === 'api' ? 'rgba(96,165,250,0.1)' : 'rgba(255,255,255,0.04)',
-                            color: s.fuente === 'api' ? '#60a5fa' : 'rgba(255,255,255,0.3)',
-                            border: `1px solid ${s.fuente === 'api' ? 'rgba(96,165,250,0.2)' : 'rgba(255,255,255,0.06)'}` }}>
-                            {s.fuente === 'api' ? 'API' : 'Manual'}
+                            background: s.fuente === 'api' ? 'rgba(96,165,250,0.1)' : s.fuente === 'transfermarkt' ? 'rgba(201,168,76,0.1)' : 'rgba(255,255,255,0.04)',
+                            color: s.fuente === 'api' ? '#60a5fa' : s.fuente === 'transfermarkt' ? GOLD : 'rgba(255,255,255,0.3)',
+                            border: `1px solid ${s.fuente === 'api' ? 'rgba(96,165,250,0.2)' : s.fuente === 'transfermarkt' ? 'rgba(201,168,76,0.2)' : 'rgba(255,255,255,0.06)'}` }}>
+                            {s.fuente === 'api' ? 'API' : s.fuente === 'transfermarkt' ? 'Transfermarkt' : 'Manual'}
                           </span>
                         </td>
                         {canEdit && (
