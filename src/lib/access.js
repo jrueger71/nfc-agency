@@ -15,6 +15,7 @@ export const ROUTE_ROLES = Object.freeze({
   home: ['admin', 'agente'],
   finanzas: ['admin', 'agente', 'digitador'],
   jugadores: ['admin', 'agente'],
+  importar: ['admin', 'agente'],
   portafolio: ['admin', 'agente'],
   noticias: ['admin'],
   documentos: ['admin', 'agente'],

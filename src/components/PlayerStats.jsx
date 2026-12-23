@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { PUBLIC_STAT_OPTIONS, normalizePublicStatFields } from '../lib/publicStats'
 
@@ -44,6 +45,19 @@ function compColor(nombre) {
   if (n.includes('internacional')) return { bg: 'rgba(52,211,153,0.15)', color: '#34d399' }
   if (n.includes('amistoso')) return { bg: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)' }
   return { bg: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)' }
+}
+
+function sourceBadge(source) {
+  if (source === 'api') {
+    return { label: 'API', bg: 'rgba(96,165,250,0.1)', color: '#60a5fa', border: 'rgba(96,165,250,0.2)' }
+  }
+  if (source === 'transfermarkt') {
+    return { label: 'Transfermarkt', bg: 'rgba(201,168,76,0.1)', color: GOLD, border: 'rgba(201,168,76,0.2)' }
+  }
+  if (source === 'importado') {
+    return { label: 'Planilla', bg: 'rgba(74,222,128,0.08)', color: '#86efac', border: 'rgba(74,222,128,0.2)' }
+  }
+  return { label: 'Manual', bg: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.3)', border: 'rgba(255,255,255,0.06)' }
 }
 
 function calcularProgreso(clausula, stats) {
@@ -361,6 +375,9 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
     amarillas: statsFiltradas.filter(s => s.tarjeta_amarilla).length,
     rojas: statsFiltradas.filter(s => s.tarjeta_roja).length,
   }
+  const mostrarCamposPartido = statsFiltradas.some(s =>
+    s.jornada != null || s.localia || s.club || s.resultado || s.posicion
+  )
 
   const competenciaStatsFiltradas = competitionStats
     .filter(row => !filterTemporada || row.temporada === filterTemporada)
@@ -474,6 +491,10 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
                   style={{ fontSize: 11, padding: '6px 14px', borderRadius: 3, border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontFamily: 'inherit' }}>
                   {syncing ? '⏳ Sincronizando...' : '🔄 API-Football'}
                 </button>
+                <Link to="/admin/importar-estadisticas"
+                  style={{ fontSize: 11, padding: '6px 14px', borderRadius: 3, border: '1px solid rgba(201,168,76,0.3)', background: 'transparent', color: GOLD, textDecoration: 'none' }}>
+                  📥 Importar planilla
+                </Link>
               </>
             )}
             {tab === 'clausulas' && (
@@ -723,7 +744,11 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
               <table>
                 <thead>
                   <tr>
-                    <th>Fecha</th><th>Rival</th><th>Competencia</th><th>T.</th>
+                    <th>Fecha</th>
+                    {mostrarCamposPartido && <><th>Jorn.</th><th>Localía</th><th>Club</th></>}
+                    <th>Rival</th>
+                    {mostrarCamposPartido && <><th>Res.</th><th>Pos.</th></>}
+                    <th>Competencia</th><th>T.</th>
                     <th>Min</th><th>G</th><th>A</th><th>Tarj.</th><th>Fuente</th>
                     {canEdit && <th>Acc.</th>}
                   </tr>
@@ -731,12 +756,26 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
                 <tbody>
                   {statsFiltradas.map(s => {
                     const { bg, color } = compColor(s.competencia)
+                    const badge = sourceBadge(s.fuente)
                     // Mostrar nombre corto (sin año) en la tabla
                     const compNombre = s.competencia?.replace(/\s\d{4}$/, '') || s.competencia
                     return (
                       <tr key={s.id}>
                         <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{fmtDate(s.fecha)}</td>
+                        {mostrarCamposPartido && (
+                          <>
+                            <td style={{ textAlign: 'center' }}>{s.jornada ?? '—'}</td>
+                            <td style={{ textAlign: 'center' }}>{s.localia || '—'}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{s.club || '—'}</td>
+                          </>
+                        )}
                         <td style={{ color: '#fff', fontWeight: 500 }}>{s.rival}</td>
+                        {mostrarCamposPartido && (
+                          <>
+                            <td style={{ textAlign: 'center', color: '#fff', fontWeight: 600 }}>{s.resultado || '—'}</td>
+                            <td style={{ textAlign: 'center' }}>{s.posicion || '—'}</td>
+                          </>
+                        )}
                         <td>
                           <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, fontWeight: 600,
                             background: bg, color }} title={s.competencia}>
@@ -754,10 +793,8 @@ export default function PlayerStats({ player, canEdit = false, publicFields = nu
                         </td>
                         <td>
                           <span style={{ fontSize: 9, padding: '2px 5px', borderRadius: 3,
-                            background: s.fuente === 'api' ? 'rgba(96,165,250,0.1)' : s.fuente === 'transfermarkt' ? 'rgba(201,168,76,0.1)' : 'rgba(255,255,255,0.04)',
-                            color: s.fuente === 'api' ? '#60a5fa' : s.fuente === 'transfermarkt' ? GOLD : 'rgba(255,255,255,0.3)',
-                            border: `1px solid ${s.fuente === 'api' ? 'rgba(96,165,250,0.2)' : s.fuente === 'transfermarkt' ? 'rgba(201,168,76,0.2)' : 'rgba(255,255,255,0.06)'}` }}>
-                            {s.fuente === 'api' ? 'API' : s.fuente === 'transfermarkt' ? 'Transfermarkt' : 'Manual'}
+                            background: badge.bg, color: badge.color, border: `1px solid ${badge.border}` }}>
+                            {badge.label}
                           </span>
                         </td>
                         {canEdit && (

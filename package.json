@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node tests/access.test.mjs && node tests/publicStats.test.mjs && node tests/portfolioModel.test.mjs"
+    "test": "node tests/access.test.mjs && node tests/publicStats.test.mjs && node tests/portfolioModel.test.mjs && node tests/statsImport.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",
@@ -16,6 +16,7 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.22.0",
+    "read-excel-file": "^9.3.32",
     "recharts": "^2.10.0"
   },
   "devDependencies": {

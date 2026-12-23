@@ -16,6 +16,7 @@ import RRSS from './pages/RRSS'
 import Usuarios from './pages/Usuarios'
 import Scouting from './pages/Scouting'
 import Portafolio from './pages/Portafolio'
+import ImportarEstadisticas from './pages/ImportarEstadisticas'
 import { normalizeRole, ROUTE_ROLES } from './lib/access'
 
 export const AuthContext = createContext(null)
@@ -121,6 +122,7 @@ export default function App() {
         <Route path="/admin/home" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.home}><LandingAdmin /></ProtectedRoute>} />
         <Route path="/finanzas" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.finanzas}><Finanzas /></ProtectedRoute>} />
         <Route path="/admin/jugadores" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.jugadores}><PlayersAdmin /></ProtectedRoute>} />
+        <Route path="/admin/importar-estadisticas" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.importar}><ImportarEstadisticas /></ProtectedRoute>} />
         <Route path="/admin/portafolio" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.portafolio}><Portafolio /></ProtectedRoute>} />
         <Route path="/admin/noticias" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.noticias}><Noticias /></ProtectedRoute>} />
         <Route path="/admin/documentos/:playerId" element={<ProtectedRoute allowedRoles={ROUTE_ROLES.documentos}><Documentos /></ProtectedRoute>} />

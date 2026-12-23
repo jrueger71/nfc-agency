@@ -123,7 +123,7 @@ src/
 | `transactions` | Movimientos financieros (type income/expense, amount, moneda). RLS: solo autenticados |
 | `contact_info` | id, player_id, address, comuna, phone, email, instagram. RLS: solo autenticados |
 | `competitions` | nombre, año, pais, genero (M/F/Ambos), categoria (Profesional/Formativo/Amateur), activa. RLS: lectura pública intencional (dato no sensible) |
-| `player_stats` | player_id, temporada, fecha, rival, competencia (texto completo ej: "Liga Segunda División 2026"), titular, minutos, goles, asistencias, tarjeta_amarilla, tarjeta_roja, fuente, api_fixture_id. RLS: patrón correcto ya existente — lectura pública solo si el jugador tiene `stats_visible=true` |
+| `player_stats` | player_id, temporada, jornada, fecha, localia (A/H), club, rival, resultado, competencia (texto completo ej: "Liga Segunda División 2026"), posicion, titular, minutos, goles, asistencias, tarjeta_amarilla, tarjeta_roja, fuente, api_fixture_id. RLS: lectura pública solo a través de `player_stats_public` (según `stats_visible` y campos habilitados) |
 | `player_clauses` | player_id, tipo, competencia_aplica, minutos_minimos, umbral, monto_activacion, estado, fecha_activacion. **Vacía (0 filas) al 22-ago-2026.** RLS: solo autenticados |
 | `player_financial_summary` | Vista (antes Security Definer, ahora `security_invoker=true`): player_id, player_name, total_income, total_expenses, balance — agrega `players` + `transactions` |
 | `admin_users` | id, email, password_hash, created_at, last_login. RLS activado pero sin policies (deniega todo por defecto). **Vacía, sin uso real** — revisar si se necesita |

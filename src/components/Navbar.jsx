@@ -27,6 +27,7 @@ export default function Navbar() {
     { label: 'Home',        path: '/admin/home',     show: !!session && roleReady && canAccess(userRole, 'home') },
     { label: 'Finanzas',    path: '/finanzas',        show: !!session && roleReady && canAccess(userRole, 'finanzas') },
     { label: 'Plantel Admin', path: '/admin/jugadores', show: !!session && roleReady && canAccess(userRole, 'jugadores') },
+    { label: 'Importar',     path: '/admin/importar-estadisticas', show: !!session && roleReady && canAccess(userRole, 'importar') },
     { label: 'Portafolio',   path: '/admin/portafolio', show: !!session && roleReady && canAccess(userRole, 'portafolio') },
     { label: 'Scouting',    path: '/admin/scouting',  show: !!session && roleReady && canAccess(userRole, 'scouting') },
     { label: 'Noticias',    path: '/admin/noticias',  show: !!session && roleReady && canAccess(userRole, 'noticias') },

@@ -109,3 +109,12 @@ habilitado en el perfil de DeepSeek Harness.
 
 El editor visual del home público está en `/admin/home` y se documenta en
 [`docs/EDITOR_HOME.md`](docs/EDITOR_HOME.md).
+
+## Importar estadísticas
+
+Los usuarios `admin` y `agente` pueden cargar partidos desde una planilla CSV o
+XLSX en `/admin/importar-estadisticas`, con vista previa, validación y
+directorio de identificadores (UUID o RUT) de los jugadores de la agencia.
+Ver [`docs/IMPORTAR_ESTADISTICAS.md`](docs/IMPORTAR_ESTADISTICAS.md).
+Antes de importar, aplicar
+`supabase/migrations/202612230001_importador_estadisticas.sql` en NFC.
