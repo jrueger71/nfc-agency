@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   TEMPLATE_HEADERS,
   annotateImportItems,
@@ -215,4 +216,25 @@ test('genera plantilla y lista de jugadores con identificadores', () => {
   assert.ok(headers.includes('jornada'))
   const players = buildPlayersCsv(PLAYERS)
   assert.match(players, /11111111-1111-4111-8111-111111111111;12\.345\.678-9;César Bernardo Dutra;12345/)
+})
+
+test('la matriz de ejemplo de César Dutra es importable y suma sus 13 partidos', () => {
+  const csv = readFileSync(
+    new URL('../public/ejemplos/matriz_ejemplo_cesar_dutra.csv', import.meta.url),
+    'utf8',
+  )
+  const parsed = rowsToRecords(parseDelimitedText(csv))
+  assert.equal(parsed.records.length, 13)
+  const items = buildImportItems(parsed.records, [{
+    id: '909831f4-d8c2-4816-a449-0a8389bc446a',
+    name: 'Cesar Bernardo Dutra',
+    rut: '',
+  }])
+  assert.deepEqual(items.flatMap(item => item.errors), [])
+  assert.ok(items.every(item => item.playerId === '909831f4-d8c2-4816-a449-0a8389bc446a'))
+  assert.ok(items.every(item => item.payload.titular === true))
+  assert.ok(items.every(item => item.payload.minutos === 90))
+  assert.equal(items.reduce((sum, item) => sum + item.payload.minutos, 0), 1170)
+  assert.equal(items.filter(item => item.payload.tarjeta_amarilla).length, 1)
+  assert.equal(items.find(item => item.payload.tarjeta_amarilla).payload.notas, "Amarilla al 31'")
 })

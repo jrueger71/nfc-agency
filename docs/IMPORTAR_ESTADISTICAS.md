@@ -102,6 +102,31 @@ Jornada: 25 | Fecha: 25/10/26 | Localía: A | Club: Limache | Rival: U. Concepci
 En la plantilla se traduce a una fila con `id_jugador` o `rut` y los campos
 separados por `;`.
 
+### Matriz de ejemplo lista para usar
+
+La página incluye una matriz real basada en las capturas de César Dutra:
+
+- 13 partidos jugados de Liga de Primera (7 con D. Concepción y 6 con Limache).
+- Todos como titulares, 90 minutos, 0 goles, 0 asistencias y 1 amarilla.
+- 1170 minutos en total.
+- Usa el UUID interno de César, por lo que se puede cargar y previsualizar de
+  inmediato.
+- Excluye las filas de lesionado, suplente y no convocado (no son partidos
+  jugados).
+- No incluye los 4 partidos de Copa de la Liga porque no aparecían en las
+  capturas.
+
+Se puede descargar o cargar en la vista previa:
+
+- [Excel de ejemplo](../public/ejemplos/matriz_ejemplo_cesar_dutra.xlsx)
+- [CSV de ejemplo](../public/ejemplos/matriz_ejemplo_cesar_dutra.csv)
+- En la página: **Cargar ejemplo en la vista previa**.
+
+La competencia usada en el ejemplo es
+`Liga de Primera Mercado Libre 2026`, el nombre que ya existe en el catálogo de
+NFC. La fecha del Excel está en formato de fecha real; la del CSV se escribe
+como `DD/MM/AAAA`.
+
 ## Límites y permisos
 
 - Archivos `.xlsx` y `.csv` de hasta 8 MB. Los `.xls` antiguos deben guardarse

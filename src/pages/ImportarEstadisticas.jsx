@@ -207,6 +207,32 @@ export default function ImportarEstadisticas() {
     }
   }
 
+  async function handleLoadExample() {
+    if (playersLoading) {
+      setError('Los jugadores todavía se están cargando. Intenta nuevamente en un momento.')
+      return
+    }
+    setFileBusy(true)
+    setError('')
+    setSuccess('')
+    setFailures([])
+    setAnalyzeMessage('')
+    try {
+      const response = await fetch('/ejemplos/matriz_ejemplo_cesar_dutra.csv', { cache: 'no-store' })
+      if (!response.ok) {
+        throw new Error(`No se pudo cargar la matriz de ejemplo (HTTP ${response.status}).`)
+      }
+      const rows = parseDelimitedText(await response.text())
+      await analyzeRows(rows, 'Matriz de ejemplo · César Dutra')
+    } catch (err) {
+      setItems([])
+      setSourceLabel('')
+      setError(friendlyError(err?.message || 'No se pudo cargar la matriz de ejemplo.'))
+    } finally {
+      setFileBusy(false)
+    }
+  }
+
   async function handleImport() {
     if (schemaIssue) {
       setError(schemaIssue)
@@ -406,6 +432,40 @@ export default function ImportarEstadisticas() {
               <li><strong>Goles y asistencias:</strong> si se dejan vacíos, quedan en <code>0</code>.</li>
               <li>La <strong>fuente</strong> se guarda como <code>importado</code>.</li>
             </ul>
+          </section>
+
+          <section className="import-card import-example">
+            <div className="import-step">MATRIZ DE EJEMPLO</div>
+            <h2 className="import-card-title">César Dutra · 13 partidos</h2>
+            <p className="import-muted">
+              Ejemplo real armado desde las capturas de Transfermarkt: 13 partidos jugados
+              de Liga de Primera, todos como titular y con 90 minutos. Excluye lesionado,
+              suplente y no convocado. No incluye Copa de la Liga.
+            </p>
+            <div className="import-downloads">
+              <a
+                className="btn-gold import-download-btn"
+                href="/ejemplos/matriz_ejemplo_cesar_dutra.xlsx"
+                download
+              >
+                Descargar Excel de ejemplo
+              </a>
+              <button
+                type="button"
+                className="btn-ghost import-download-btn"
+                onClick={handleLoadExample}
+                disabled={busy || playersLoading}
+              >
+                Cargar ejemplo en la vista previa
+              </button>
+            </div>
+            <a
+              className="import-example-csv"
+              href="/ejemplos/matriz_ejemplo_cesar_dutra.csv"
+              download
+            >
+              Descargar también en CSV
+            </a>
           </section>
 
           <section className="import-card">

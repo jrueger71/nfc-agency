@@ -265,6 +265,25 @@
   letter-spacing: 1px;
 }
 
+.import-download-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.import-example-csv {
+  display: inline-block;
+  margin-top: -4px;
+  color: var(--gold);
+  font-size: 11px;
+  text-decoration: underline;
+  text-decoration-color: rgba(201, 168, 76, 0.35);
+  text-underline-offset: 3px;
+}
+
+.import-example-csv:hover {
+  color: #fff;
+}
+
 .import-help-list {
   margin: 0;
   padding-left: 18px;

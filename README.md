@@ -116,5 +116,7 @@ Los usuarios `admin` y `agente` pueden cargar partidos desde una planilla CSV o
 XLSX en `/admin/importar-estadisticas`, con vista previa, validación y
 directorio de identificadores (UUID o RUT) de los jugadores de la agencia.
 Ver [`docs/IMPORTAR_ESTADISTICAS.md`](docs/IMPORTAR_ESTADISTICAS.md).
+Incluye una matriz de ejemplo con los 13 partidos jugados de César Dutra,
+disponible como Excel y CSV desde la misma página.
 Antes de importar, aplicar
 `supabase/migrations/202612230001_importador_estadisticas.sql` en NFC.
